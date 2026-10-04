@@ -1,0 +1,99 @@
+<!-- Bu dosya, kıyafet ekleme formunun düzen ve alan yapısını gösterir. -->
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CLONE MY CLOSET - Kıyafet Ekle</title>
+    <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/pages.css" />
+  </head>
+  <body>
+    <main class="phone-frame">
+      <section class="screen">
+        <header class="top-bar">
+          <button class="back-button" type="button">←</button>
+          <h2>Kıyafet Ekle</h2>
+        </header>
+        <form class="form-card">
+          <label class="field">
+            <span>Kategori</span>
+            <select>
+              <option>Üst</option>
+              <option>Alt</option>
+              <option>Ayakkabı</option>
+              <option>Aksesuar</option>
+            </select>
+          </label>
+          <div class="field upload-box">
+            <span>Fotoğraf ekle</span>
+            <div class="upload-actions">
+              <button type="button" class="upload-source-button" data-image-source="gallery">Galeriden Seç</button>
+              <button type="button" class="upload-source-button" data-image-source="camera">Kamera ile Çek</button>
+              <input id="photo-input-gallery" class="file-input-hidden" type="file" accept="image/*" />
+              <input id="photo-input-camera" class="file-input-hidden" type="file" accept="image/*" capture="environment" />
+            </div>
+          </div>
+          <div class="image-preview-wrap">
+            <div id="image-preview" class="image-preview empty">Önizleme</div>
+            <button type="button" id="remove-photo" class="remove-image-button" aria-label="Seçili resmi sil">Görseli Sil</button>
+          </div>
+          <button type="submit" class="primary-button">Ekle</button>
+        </form>
+      </section>
+    </main>
+    <script>
+      const backButton = document.querySelector('.back-button');
+      const photoInputs = [
+        document.getElementById('photo-input-gallery'),
+        document.getElementById('photo-input-camera')
+      ];
+      const preview = document.getElementById('image-preview');
+      const removeButton = document.getElementById('remove-photo');
+
+      backButton.addEventListener('click', () => {
+        if (window.history.length > 1) {
+          window.history.back();
+          return;
+        }
+
+        window.location.href = '../index.html';
+      });
+
+      document.querySelectorAll('[data-image-source]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const input = document.getElementById(`photo-input-${button.dataset.imageSource}`);
+          input?.click();
+        });
+      });
+
+      photoInputs.forEach((input) => {
+        input.addEventListener('change', (event) => {
+          const [file] = event.target.files || [];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = () => {
+            preview.classList.remove('empty');
+            preview.innerHTML = '<img class="preview-image" src="' + reader.result + '" alt="Kıyafet önizleme" />';
+            removeButton.classList.remove('hidden');
+          };
+          reader.readAsDataURL(file);
+          photoInputs.filter((otherInput) => otherInput !== input).forEach((otherInput) => {
+            otherInput.value = '';
+          });
+        });
+      });
+
+      removeButton.addEventListener('click', () => {
+        photoInputs.forEach((input) => {
+          input.value = '';
+        });
+        preview.classList.add('empty');
+        preview.textContent = 'Önizleme';
+        preview.innerHTML = '';
+        removeButton.classList.add('hidden');
+      });
+    </script>
+  </body>
+</html>

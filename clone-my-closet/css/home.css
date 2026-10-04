@@ -1,0 +1,114 @@
+/* Bu dosya, başlangıç ekranı ve ana menü için özel düzen stillerini tanımlar. */
+#screen-home {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: center;
+  background-color: var(--paper);
+  background-image: none;
+  padding-top: 104px;
+}
+
+.home-content {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  margin-top: 18px;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #d9b4bb;
+  font-weight: 700;
+}
+
+.home-content h1 {
+  margin: 0;
+  font-family: "Bebas Neue", "Arial Black", sans-serif;
+  font-size: clamp(2.8rem, 8vw, 5.2rem);
+  line-height: 0.7;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+  max-width: 320px;
+  color: var(--ink);
+  text-transform: uppercase;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05em;
+  transform: translateY(12px);
+  text-shadow: 0 2px 0 rgba(74, 53, 53, 0.08);
+}
+
+.title-line {
+  display: block;
+  width: 100%;
+}
+
+#start-button {
+  width: min(70%, 300px);
+  min-height: 62px;
+  background: linear-gradient(180deg, #f4cdd8 0%, #ebb3c4 100%);
+  color: #fffdfd;
+  border: 5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 26px;
+  font-family: "Bebas Neue", "Arial Black", sans-serif;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  box-shadow: 0 8px 0 var(--rose), 0 16px 26px rgba(74, 53, 53, 0.12);
+  position: relative;
+  transform: translateY(0);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+#start-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 0 var(--rose), 0 22px 32px rgba(74, 53, 53, 0.16);
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.menu-button {
+  min-height: 120px;
+  padding: 20px 12px;
+  font-size: 1.4rem;
+  font-family: "Bebas Neue", "Arial Black", sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: var(--pink);
+  border-color: var(--white);
+}
+
+.menu-button:nth-child(2n) {
+  background: var(--sky);
+}
+
+.menu-button:nth-child(3n) {
+  background: var(--mint);
+}
+
+.menu-button:nth-child(4n) {
+  background: var(--peach);
+}
+
+.menu-button:nth-child(5n) {
+  background: var(--butter);
+}
+
+.menu-button:nth-child(6n) {
+  background: var(--coral);
+}

@@ -1,0 +1,221 @@
+<!-- Bu dosya, uygulamanın ana arayüzünü ve tüm mobil ekran akışını barındırır. -->
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CLONE MY CLOSET</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/style.css" />
+    <link rel="stylesheet" href="./css/home.css" />
+    <link rel="stylesheet" href="./css/pages.css" />
+  </head>
+  <body>
+    <div class="phone-frame">
+      <main class="app-shell">
+        <section id="screen-home" class="screen active">
+          <div class="home-content">
+            <h1>
+              <span class="title-line">CLONE</span>
+              <span class="title-line">MY</span>
+              <span class="title-line">CLOSET</span>
+            </h1>
+            <button id="start-button" class="primary-button">BAŞLA</button>
+          </div>
+        </section>
+
+        <section id="screen-menu" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="home" aria-label="Geri">←</button>
+            <h2>Menü</h2>
+          </header>
+          <div class="menu-grid">
+            <button class="menu-button" data-target="create">Kombin Oluştur</button>
+            <button class="menu-button" data-target="closet">Dolabım</button>
+            <button class="menu-button" data-target="add">Kıyafet Ekle</button>
+            <button class="menu-button" data-target="shuffle">Shuffle</button>
+            <button class="menu-button" data-target="search">Kıyafet Ara</button>
+            <button class="menu-button" data-target="saved">Kaydedilen Kombinler</button>
+          </div>
+        </section>
+
+        <section id="screen-closet" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
+            <h2>Dolabım</h2>
+          </header>
+          <div class="filter-tabs" aria-label="Kıyafet filtreleri">
+            <button class="filter-tab active" data-filter="all">Hepsi</button>
+            <button class="filter-tab" data-filter="top">Üst</button>
+            <button class="filter-tab" data-filter="bottom">Alt</button>
+            <button class="filter-tab" data-filter="accessory">Aksesuar</button>
+          </div>
+          <div id="closet-empty" class="empty-state hidden">Dolabın boş, kıyafet ekle</div>
+          <div id="closet-grid" class="card-grid"></div>
+        </section>
+
+        <section id="screen-create" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
+            <h2>Kombin Oluştur</h2>
+          </header>
+
+          <div class="slot-selector-row" role="group" aria-label="Kombin parçaları">
+            <button class="slot-selector" data-slot="top" type="button"><span>Üst</span><small data-slot-value="top">Seç</small></button>
+            <button class="slot-selector" data-slot="bottom" type="button"><span>Alt</span><small data-slot-value="bottom">Seç</small></button>
+            <button class="slot-selector" data-slot="shoe" type="button"><span>Ayakkabı</span><small data-slot-value="shoe">Seç</small></button>
+            <button class="slot-selector" data-slot="accessory" type="button"><span>Aksesuar</span><small data-slot-value="accessory">Seç</small></button>
+          </div>
+
+          <div class="outfit-board-wrap">
+            <div id="outfit-collage" class="outfit-collage" aria-label="Kombin görsel düzenleme alanı">
+              <p id="collage-empty" class="collage-empty">Seçtiğin kıyafetler burada görünecek.</p>
+            </div>
+            <div class="collage-toolbar" role="toolbar" aria-label="Seçili görseli düzenle">
+              <button id="collage-smaller" class="collage-tool" type="button" aria-label="Görseli küçült" title="Küçült">−</button>
+              <button id="collage-larger" class="collage-tool" type="button" aria-label="Görseli büyüt" title="Büyüt">+</button>
+              <button id="collage-rotate" class="collage-tool" type="button" aria-label="Görseli döndür" title="Döndür">↻</button>
+              <button id="collage-reset" class="collage-tool" type="button" aria-label="Yerleşimi sıfırla" title="Yerleşimi sıfırla">⤾</button>
+              <span id="collage-selection-label" class="collage-selection-label">Parça seç</span>
+            </div>
+          </div>
+
+          <div class="create-actions">
+            <button id="save-outfit-button" class="primary-button">Kombini Kaydet</button>
+            <button id="view-saved-outfits-button" type="button" class="secondary-button">Kombini Gör</button>
+          </div>
+        </section>
+
+        <section id="screen-add" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
+            <h2>Kıyafet Ekle</h2>
+          </header>
+          <div class="field upload-box">
+            <span>Fotoğraf ekle</span>
+            <div class="upload-actions">
+              <button type="button" class="upload-source-button" data-image-source="gallery">Galeriden Seç</button>
+              <button type="button" class="upload-source-button" data-image-source="camera">Kamerayla Çek</button>
+              <input id="item-image-gallery" class="file-input-hidden" type="file" accept="image/*" />
+              <input id="item-image-camera" class="file-input-hidden" type="file" accept="image/*" capture="environment" />
+            </div>
+          </div>
+        </section>
+
+        <section id="screen-camera" class="screen hidden camera-screen">
+          <header class="top-bar camera-topbar">
+            <button class="back-button" data-back="add" aria-label="Geri">←</button>
+          </header>
+          <p class="camera-hint">Kıyafetin çerçevede net göründüğünden ve düz bir zeminde olduğundan emin ol. En iyi sonuç için sade bir arka plan kullan.</p>
+          <div class="camera-stage">
+            <video id="camera-video" autoplay muted playsinline></video>
+            <div id="camera-placeholder" class="camera-placeholder">Kıyafeti çerçeveye yerleştir</div>
+            <div class="camera-guide-frame" aria-hidden="true"></div>
+            <button id="toggle-flash-button" class="camera-icon-button flash-control" type="button" aria-label="Flaşı aç" title="Flaşı aç"><span aria-hidden="true">ϟ</span></button>
+            <button id="switch-camera-button" class="camera-icon-button switch-camera-control" type="button" aria-label="Kamerayı değiştir" title="Kamerayı değiştir"><span aria-hidden="true">↻</span></button>
+          </div>
+          <p id="camera-message" class="camera-message hidden" role="alert"></p>
+          <div class="shutter-row">
+            <button id="capture-camera-button" class="shutter-button" type="button" aria-label="Fotoğrafı çek" title="Fotoğrafı çek" disabled><span></span></button>
+          </div>
+          <button id="native-camera-button" type="button" class="secondary-button hidden">Telefon Kamerasını Aç</button>
+        </section>
+
+        <section id="screen-preview" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="add" aria-label="Geri">←</button>
+            <h2>Önizleme</h2>
+          </header>
+          <div class="photo-comparison">
+            <figure class="photo-preview-card">
+              <figcaption>Orijinal</figcaption>
+              <img id="original-preview" alt="Orijinal kıyafet fotoğrafı" />
+            </figure>
+            <figure class="photo-preview-card">
+              <figcaption>Beyaz arka plan</figcaption>
+              <img id="cleaned-preview" alt="Arka planı temizlenmiş kıyafet" />
+              <span id="cleaned-preview-empty" class="cleaned-preview-empty hidden">Sonuç oluşturulamadı</span>
+            </figure>
+          </div>
+          <p id="processing-error" class="processing-error hidden" role="alert">Arka plan silinemedi, tekrar dene ya da olduğu gibi kullan.</p>
+          <div class="preview-actions">
+            <button id="use-cleaned-button" type="button" class="primary-button">Kullan</button>
+            <button id="retake-photo-button" type="button" class="secondary-button">Tekrar Çek</button>
+            <button id="use-original-button" type="button" class="secondary-button">Arka Planı Silme</button>
+          </div>
+        </section>
+
+        <section id="screen-category" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="preview" aria-label="Geri">←</button>
+            <h2>Kategori Seç</h2>
+          </header>
+          <p class="category-prompt">Kıyafeti dolabına eklemek için kategorisini seç.</p>
+          <div class="category-choices">
+            <button type="button" class="menu-button" data-add-category="top">Üst</button>
+            <button type="button" class="menu-button" data-add-category="bottom">Alt</button>
+            <button type="button" class="menu-button" data-add-category="shoe">Ayakkabı</button>
+            <button type="button" class="menu-button" data-add-category="accessory">Aksesuar</button>
+          </div>
+        </section>
+
+        <section id="screen-shuffle" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
+            <h2>Shuffle</h2>
+          </header>
+          <div class="shuffle-panel">
+            <button id="shuffle-button" class="primary-button">Yeniden Karıştır</button>
+            <div id="shuffle-result" class="outfit-collage shuffle-collage" aria-label="Rastgele kombin görseli">
+              <p class="collage-empty">Karışım yapılmadı.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="screen-search" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
+            <h2>Kıyafet Ara</h2>
+          </header>
+          <div class="form-card compact">
+            <label class="field">
+              <span>Ara</span>
+              <input id="search-input" type="text" placeholder="Kıyafet adı yazın" />
+            </label>
+          </div>
+          <div id="search-results" class="card-grid results-grid"></div>
+        </section>
+
+        <section id="screen-saved" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
+            <h2>Kaydedilen Kombinler</h2>
+          </header>
+          <div id="saved-outfits" class="saved-outfits"></div>
+        </section>
+      </main>
+      <div id="add-success-toast" class="success-toast hidden" aria-live="polite">Kıyafet eklendi!</div>
+    </div>
+
+    <div id="processing-overlay" class="processing-overlay hidden" role="status" aria-live="polite">
+      <div class="processing-card">
+        <span class="processing-spinner" aria-hidden="true"></span>
+        <p>Arka plan temizleniyor…</p>
+      </div>
+    </div>
+
+    <div id="choice-modal" class="modal hidden" aria-hidden="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Seçim Yap</h3>
+          <button type="button" id="close-modal" class="close-button">×</button>
+        </div>
+        <div id="choice-list" class="choice-list"></div>
+      </div>
+    </div>
+
+    <script type="module" src="./js/main.js?v=shuffle-visual-1"></script>
+  </body>
+</html>
