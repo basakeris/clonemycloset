@@ -1,7 +1,8 @@
 /* Bu dosya, uygulama verilerini localStorage içinde saklar ve örnek kıyafetleri hazırlar. */
 const STORAGE_KEYS = Object.freeze({
   items: 'clone-my-closet-items',
-  outfits: 'clone-my-closet-outfits'
+  outfits: 'clone-my-closet-outfits',
+  calendar: 'clone-my-closet-calendar'
 });
 
 const categoryLabels = Object.freeze({
@@ -96,6 +97,20 @@ export function loadSavedOutfits() {
 
 export function saveSavedOutfits(outfits) {
   localStorage.setItem(STORAGE_KEYS.outfits, JSON.stringify(outfits));
+}
+
+export function loadCalendarPlans() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.calendar) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    console.warn('Takvim planları okunamadı.', error);
+    return [];
+  }
+}
+
+export function saveCalendarPlans(plans) {
+  localStorage.setItem(STORAGE_KEYS.calendar, JSON.stringify(plans));
 }
 
 export function readFileAsDataUrl(file) {

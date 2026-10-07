@@ -1,27 +1,27 @@
 /* Bu dosya, tüm ekrana ait ortak renk, düzen ve tipografi stillerini tanımlar. */
 :root {
-  --paper: #f6e4e9;
-  --paper-strong: #faf3f3;
-  --layer: #f5ece7;
-  --line: #ecd9d9;
-  --muted: #765d4d;
-  --ink: #4a3535;
-  --button: #f4cdd8;
-  --shadow: rgba(74, 53, 53, 0.12);
-  --pink: #f4cdd8;
-  --mint: #f5ece7;
-  --sky: #e8d8cf;
-  --peach: #f7d9b8;
-  --butter: #f2e6d4;
-  --coral: #ebb3c4;
-  --lavender: #f9dfe6;
-  --sage: #f3e7d9;
-  --choco: #5a3b35;
-  --blush: #f6e4e9;
-  --cream: #faf3f3;
-  --brown: #4a3535;
-  --rose: #c48fa0;
-  --white: #ffffff;
+  --paper: #ffe47a;
+  --paper-strong: #fffaf0;
+  --layer: #dbe8a2;
+  --line: #23231f;
+  --muted: #5e5b4e;
+  --ink: #171715;
+  --button: #171715;
+  --shadow: rgba(0, 0, 0, 0.08);
+  --pink: #f5a9d0;
+  --mint: #b5cc83;
+  --sky: #b9cff3;
+  --peach: #ffd979;
+  --butter: #fff0c2;
+  --coral: #ef9bc6;
+  --lavender: #d8c8ef;
+  --sage: #dbe8a2;
+  --choco: #171715;
+  --blush: #f8d7e9;
+  --cream: #fffaf0;
+  --brown: #171715;
+  --rose: #e9a4c5;
+  --white: #fffdf6;
 }
 
 * {
@@ -31,7 +31,7 @@
 html, body {
   margin: 0;
   min-height: 100%;
-  background: var(--paper);
+  background: #f7c9df;
   font-family: "Poppins", "Segoe UI", sans-serif;
   color: var(--ink);
 }
@@ -59,7 +59,7 @@ button {
   background: var(--paper);
   border-left: 1px solid var(--line);
   border-right: 1px solid var(--line);
-  box-shadow: 0 24px 42px rgba(74, 53, 53, 0.08);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.12);
 }
 
 .app-shell {
@@ -75,8 +75,13 @@ button {
   display: block;
   width: 100%;
   min-height: 100vh;
-  padding: 20px 18px 28px;
+  padding: 26px 22px 34px;
   animation: fadeIn 0.3s ease;
+}
+
+.screen:not(#screen-home) {
+  background: #fffaf0;
+  padding-bottom: 34px;
 }
 
 .screen.hidden,
@@ -129,14 +134,14 @@ button {
 .filter-tab,
 .choice-item {
   font-family: "Bebas Neue", "Arial Black", sans-serif;
-  border: 3px solid var(--white);
+  border: 1px solid var(--ink);
   background: var(--pink);
   color: var(--ink);
-  border-radius: 20px;
+  border-radius: 14px;
   font-weight: 700;
   letter-spacing: 0.04em;
   transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
-  box-shadow: 0 6px 0 var(--rose), 0 12px 18px rgba(74, 53, 53, 0.08);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.08);
 }
 
 .primary-button:hover,
@@ -144,7 +149,7 @@ button {
 .filter-tab:hover,
 .choice-item:hover {
   transform: translateY(-1px);
-  box-shadow: 0 8px 0 var(--rose), 0 14px 20px rgba(74, 53, 53, 0.1);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.13);
 }
 
 .primary-button {
@@ -152,10 +157,10 @@ button {
   padding: 16px 20px;
   font-size: 1rem;
   text-transform: uppercase;
-  background: linear-gradient(180deg, #f4cdd8 0%, #ebb3c4 100%);
-  color: #fffdfd;
-  border-color: rgba(255, 255, 255, 0.8);
-  box-shadow: 0 8px 0 var(--rose), 0 18px 26px rgba(74, 53, 53, 0.12);
+  background: var(--ink);
+  color: #ffffff;
+  border-color: var(--ink);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.16);
 }
 
 .empty-state {
@@ -166,6 +171,11 @@ button {
   text-align: center;
   color: var(--muted);
   font-weight: 600;
+}
+
+:focus-visible {
+  outline: 3px solid #777773;
+  outline-offset: 3px;
 }
 
 .hidden {

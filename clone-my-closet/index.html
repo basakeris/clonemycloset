@@ -26,30 +26,39 @@
           </div>
         </section>
 
-        <section id="screen-menu" class="screen hidden">
-          <header class="top-bar">
-            <button class="back-button" data-back="home" aria-label="Geri">←</button>
-            <h2>Menü</h2>
+        <section id="screen-closet" class="screen hidden closet-home-screen">
+          <header class="closet-profile">
+            <div class="closet-profile-main">
+              <button id="profile-avatar-button" class="closet-avatar" type="button" aria-label="Profil fotoğrafını galeriden değiştir">
+                <span id="profile-avatar-placeholder" aria-hidden="true">C</span>
+                <img id="profile-avatar-image" class="hidden" alt="Profil fotoğrafı" />
+              </button>
+              <div class="profile-photo-actions">
+                <button id="profile-photo-menu-toggle" class="profile-photo-menu-toggle" type="button" aria-label="Profil fotoğrafı seçenekleri" aria-haspopup="menu" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                </button>
+                <div id="profile-photo-menu" class="profile-photo-menu hidden" role="menu">
+                  <button id="profile-gallery-button" type="button" role="menuitem">Galeriden seç</button>
+                  <button id="profile-camera-button" type="button" role="menuitem">Kameradan çek</button>
+                </div>
+              </div>
+              <input id="profile-gallery-input" class="file-input-hidden" type="file" accept="image/*" />
+              <input id="profile-camera-input" class="file-input-hidden" type="file" accept="image/*" capture="environment" />
+            </div>
           </header>
-          <div class="menu-grid">
+          <h2 class="closet-title">My Closet</h2>
+          <div class="closet-actions" aria-label="Hızlı işlemler">
             <button class="menu-button" data-target="create">Kombin Oluştur</button>
             <button class="menu-button" data-target="closet">Dolabım</button>
             <button class="menu-button" data-target="add">Kıyafet Ekle</button>
-            <button class="menu-button" data-target="shuffle">Shuffle</button>
-            <button class="menu-button" data-target="search">Kıyafet Ara</button>
             <button class="menu-button" data-target="saved">Kaydedilen Kombinler</button>
+            <button class="menu-button" data-target="calendar">Takvim</button>
           </div>
-        </section>
-
-        <section id="screen-closet" class="screen hidden">
-          <header class="top-bar">
-            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
-            <h2>Dolabım</h2>
-          </header>
           <div class="filter-tabs" aria-label="Kıyafet filtreleri">
             <button class="filter-tab active" data-filter="all">Hepsi</button>
             <button class="filter-tab" data-filter="top">Üst</button>
             <button class="filter-tab" data-filter="bottom">Alt</button>
+            <button class="filter-tab" data-filter="shoe">Ayakkabı</button>
             <button class="filter-tab" data-filter="accessory">Aksesuar</button>
           </div>
           <div id="closet-empty" class="empty-state hidden">Dolabın boş, kıyafet ekle</div>
@@ -58,10 +67,11 @@
 
         <section id="screen-create" class="screen hidden">
           <header class="top-bar">
-            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
+            <button class="back-button" data-back="closet" aria-label="Dolabıma dön">←</button>
             <h2>Kombin Oluştur</h2>
           </header>
 
+          <button id="shuffle-outfit-button" class="secondary-button shuffle-action-button" type="button">Shuffle ile kombin oluştur</button>
           <div class="slot-selector-row" role="group" aria-label="Kombin parçaları">
             <button class="slot-selector" data-slot="top" type="button"><span>Üst</span><small data-slot-value="top">Seç</small></button>
             <button class="slot-selector" data-slot="bottom" type="button"><span>Alt</span><small data-slot-value="bottom">Seç</small></button>
@@ -90,7 +100,7 @@
 
         <section id="screen-add" class="screen hidden">
           <header class="top-bar">
-            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
+            <button class="back-button" data-back="closet" aria-label="Dolabıma dön">←</button>
             <h2>Kıyafet Ekle</h2>
           </header>
           <div class="field upload-box">
@@ -101,6 +111,7 @@
               <input id="item-image-gallery" class="file-input-hidden" type="file" accept="image/*" />
               <input id="item-image-camera" class="file-input-hidden" type="file" accept="image/*" capture="environment" />
             </div>
+          <p id="processing-error" class="processing-error hidden" role="alert"></p>
           </div>
         </section>
 
@@ -130,20 +141,13 @@
           </header>
           <div class="photo-comparison">
             <figure class="photo-preview-card">
-              <figcaption>Orijinal</figcaption>
-              <img id="original-preview" alt="Orijinal kıyafet fotoğrafı" />
-            </figure>
-            <figure class="photo-preview-card">
-              <figcaption>Beyaz arka plan</figcaption>
-              <img id="cleaned-preview" alt="Arka planı temizlenmiş kıyafet" />
-              <span id="cleaned-preview-empty" class="cleaned-preview-empty hidden">Sonuç oluşturulamadı</span>
+              <figcaption>Arka planı kaldırılmış önizleme</figcaption>
+              <img id="original-preview" alt="Arka planı şeffaflaştırılmış kıyafet fotoğrafı" />
             </figure>
           </div>
-          <p id="processing-error" class="processing-error hidden" role="alert">Arka plan silinemedi, tekrar dene ya da olduğu gibi kullan.</p>
           <div class="preview-actions">
-            <button id="use-cleaned-button" type="button" class="primary-button">Kullan</button>
+            <button id="continue-photo-button" type="button" class="primary-button">Devam Et</button>
             <button id="retake-photo-button" type="button" class="secondary-button">Tekrar Çek</button>
-            <button id="use-original-button" type="button" class="secondary-button">Arka Planı Silme</button>
           </div>
         </section>
 
@@ -161,49 +165,56 @@
           </div>
         </section>
 
-        <section id="screen-shuffle" class="screen hidden">
+        <section id="screen-inspiration" class="screen hidden">
           <header class="top-bar">
-            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
-            <h2>Shuffle</h2>
+            <button class="back-button" data-back="closet" aria-label="Dolabıma dön">←</button>
+            <h2>Lookbooks</h2>
           </header>
-          <div class="shuffle-panel">
-            <button id="shuffle-button" class="primary-button">Yeniden Karıştır</button>
-            <div id="shuffle-result" class="outfit-collage shuffle-collage" aria-label="Rastgele kombin görseli">
-              <p class="collage-empty">Karışım yapılmadı.</p>
-            </div>
-          </div>
+          <p class="inspiration-intro">Pinterest’ten bir kombin veya kıyafet fotoğrafı seç. Dolabındaki renk ve görsel benzerliğine göre parçaları bulalım.</p>
+          <label class="inspiration-upload" for="inspiration-image-input">
+            <span class="inspiration-upload-icon" aria-hidden="true">＋</span>
+            <strong>Fotoğraf seç</strong>
+            <small>JPG, PNG veya WEBP</small>
+          </label>
+          <input id="inspiration-image-input" class="file-input-hidden" type="file" accept="image/*" />
+          <div id="inspiration-loading" class="empty-state hidden" role="status">Fotoğraf karşılaştırılıyor…</div>
+          <div id="inspiration-results" class="inspiration-results hidden"></div>
         </section>
 
-        <section id="screen-search" class="screen hidden">
-          <header class="top-bar">
-            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
-            <h2>Kıyafet Ara</h2>
-          </header>
-          <div class="form-card compact">
-            <label class="field">
-              <span>Ara</span>
-              <input id="search-input" type="text" placeholder="Kıyafet adı yazın" />
-            </label>
-          </div>
-          <div id="search-results" class="card-grid results-grid"></div>
-        </section>
+
 
         <section id="screen-saved" class="screen hidden">
           <header class="top-bar">
-            <button class="back-button" data-back="menu" aria-label="Geri">←</button>
-            <h2>Kaydedilen Kombinler</h2>
+            <button class="back-button" data-back="closet" aria-label="Dolabıma dön">←</button>
+            <h2>My Outfits</h2>
           </header>
           <div id="saved-outfits" class="saved-outfits"></div>
         </section>
+
+        <section id="screen-calendar" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="closet" aria-label="Dolabıma dön">←</button>
+            <h2>Kombin Takvimi</h2>
+          </header>
+          <div class="calendar-toolbar">
+            <button id="calendar-previous" class="calendar-month-button" type="button" aria-label="Önceki ay">‹</button>
+            <h3 id="calendar-month-title" aria-live="polite"></h3>
+            <button id="calendar-next" class="calendar-month-button" type="button" aria-label="Sonraki ay">›</button>
+          </div>
+          <form id="calendar-add-form" class="calendar-add-form">
+            <label>Kombin
+              <select id="calendar-outfit-select" name="outfitId" required></select>
+            </label>
+            <label>Tarih
+              <input id="calendar-date-input" type="date" name="date" required />
+            </label>
+            <button type="submit">Takvime ekle</button>
+          </form>
+          <div class="calendar-grid" id="calendar-grid" aria-label="Aylık kombin takvimi"></div>
+          <p id="calendar-empty" class="calendar-empty hidden">Bu ay için planlanmış kombin yok. Kaydedilen kombinlerinden birini takvime ekleyebilirsin.</p>
+        </section>
       </main>
       <div id="add-success-toast" class="success-toast hidden" aria-live="polite">Kıyafet eklendi!</div>
-    </div>
-
-    <div id="processing-overlay" class="processing-overlay hidden" role="status" aria-live="polite">
-      <div class="processing-card">
-        <span class="processing-spinner" aria-hidden="true"></span>
-        <p>Arka plan temizleniyor…</p>
-      </div>
     </div>
 
     <div id="choice-modal" class="modal hidden" aria-hidden="true">
@@ -216,6 +227,13 @@
       </div>
     </div>
 
-    <script type="module" src="./js/main.js?v=shuffle-visual-1"></script>
+    <div id="processing-overlay" class="processing-overlay hidden" role="status" aria-live="polite">
+      <div class="processing-card">
+        <span class="processing-spinner" aria-hidden="true"></span>
+        <p>Kıyafetin arka planı kaldırılıyor…</p>
+      </div>
+    </div>
+
+    <script type="module" src="./js/main.js?v=calendar-3"></script>
   </body>
 </html>

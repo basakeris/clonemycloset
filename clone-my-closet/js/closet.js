@@ -34,21 +34,6 @@ export function renderGrid(container, items, filter = 'all') {
   return visible;
 }
 
-export function renderSearchResults(container, items, query = '') {
-  const normalized = query.trim().toLowerCase();
-  const matches = !normalized
-    ? items
-    : items.filter((item) => item.name.toLowerCase().includes(normalized));
-
-  if (!matches.length) {
-    container.innerHTML = '<div class="empty-state">Arama sonucu bulunamadı.</div>';
-    return [];
-  }
-
-  container.innerHTML = matches.map(itemCardMarkup).join('');
-  return matches;
-}
-
 export function renderSavedOutfitSummary(outfit) {
   const pieces = Object.entries(outfit || {})
     .filter(([key, value]) => key !== 'face' && value)
