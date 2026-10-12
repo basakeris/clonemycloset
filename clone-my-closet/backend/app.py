@@ -14,6 +14,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from rembg import new_session, remove
 from starlette.concurrency import run_in_threadpool
 
+from .weather_api import router as weather_router
+
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -24,6 +26,7 @@ MAX_IMAGE_PIXELS = 30_000_000
 MODEL_NAME = "u2net"
 
 app = FastAPI(title="Clone My Closet API", docs_url=None, redoc_url=None)
+app.include_router(weather_router)
 _model_session = None
 _model_lock = threading.Lock()
 

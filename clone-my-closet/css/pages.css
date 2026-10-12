@@ -27,6 +27,7 @@
 }
 
 .item-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   background: #ffffff;
@@ -731,6 +732,89 @@
   color: var(--muted);
   font-size: 0.8rem;
   text-align: center;
+}
+
+.closet-item-delete {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(35, 35, 31, 0.18);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  font-size: 1.2rem;
+  line-height: 1;
+  box-shadow: 0 3px 8px rgba(35, 35, 31, 0.14);
+}
+
+.outfit-preview-intro {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.outfit-preview-content {
+  display: grid;
+  gap: 16px;
+}
+
+.outfit-preview-board {
+  width: min(100%, 360px);
+}
+
+.outfit-preview-pieces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.outfit-preview-piece {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper-strong);
+}
+
+.outfit-preview-piece img {
+  width: 48px;
+  height: 52px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.outfit-preview-piece div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.outfit-preview-piece small {
+  color: var(--muted);
+  font-size: 0.67rem;
+}
+
+.outfit-preview-piece strong {
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+}
+
+.create-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  filter: grayscale(0.35);
 }
 
 .saved-card-header {
@@ -1810,4 +1894,335 @@ button.closet-avatar {
   .calendar-day-event { padding: 2px; }
   .calendar-outfit-preview { height: 38px; }
   .calendar-weekday { font-size: 0.55rem; }
+}
+
+
+/* Weather-based closet recommendations */
+.weather-card,
+.weather-recommendation-section {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.045);
+}
+
+.weather-card {
+  background: linear-gradient(145deg, #fffaf0 0%, #f5f8fd 100%);
+}
+
+.weather-card-header,
+.weather-recommendation-heading,
+.weather-outfit-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.weather-eyebrow {
+  color: var(--muted);
+  font-size: 0.59rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.weather-card-header h3,
+.weather-recommendation-heading h3 {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font-family: "Bebas Neue", "Arial Black", sans-serif;
+  font-size: 1.45rem;
+  line-height: 1.05;
+}
+
+.weather-icon {
+  display: grid;
+  flex: 0 0 54px;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 1px solid rgba(23, 23, 21, 0.08);
+  border-radius: 18px;
+  background: var(--sky);
+  font-size: 1.8rem;
+}
+
+.weather-location-name {
+  margin: 12px 0 8px;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.weather-current {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(23, 23, 21, 0.08);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.weather-temperature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.weather-temperature strong {
+  color: var(--ink);
+  font-family: "Bebas Neue", "Arial Black", sans-serif;
+  font-size: 2.55rem;
+  line-height: 1;
+}
+
+.weather-temperature span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.weather-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.weather-facts span {
+  display: grid;
+  gap: 3px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: #f4f4f1;
+  color: var(--muted);
+  font-size: 0.59rem;
+}
+
+.weather-facts strong {
+  color: var(--ink);
+  font-size: 0.72rem;
+}
+
+.weather-updated {
+  color: var(--muted);
+  font-size: 0.58rem;
+}
+
+.weather-attribution {
+  color: var(--muted);
+  font-size: 0.56rem;
+  text-decoration: underline;
+}
+
+.weather-status {
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+.weather-status.is-error {
+  color: #a02c40;
+  font-weight: 600;
+}
+
+.weather-location-actions {
+  display: grid;
+  gap: 9px;
+}
+
+.weather-location-button,
+.weather-city-form button,
+.weather-location-picker button {
+  min-height: 38px;
+  padding: 7px 11px;
+  border: 1px solid var(--ink);
+  border-radius: 11px;
+  background: var(--pink);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.weather-location-button {
+  justify-self: start;
+  background: var(--sky);
+}
+
+.weather-city-form,
+.weather-location-picker {
+  display: grid;
+  gap: 5px;
+}
+
+.weather-city-form label,
+.weather-location-picker label {
+  color: var(--ink);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.weather-city-form > div,
+.weather-location-picker > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.weather-city-form input,
+.weather-location-picker select {
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.68rem;
+}
+
+.weather-location-picker {
+  margin-top: 8px;
+}
+
+.weather-recommendation-section {
+  background: #fff;
+}
+
+.weather-recommendation-heading {
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.weather-recommendation-heading h3 {
+  font-size: 1.5rem;
+}
+
+.weather-recommendation-count {
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: #f4f4f1;
+  color: var(--muted);
+  font-size: 0.58rem;
+  white-space: nowrap;
+}
+
+.weather-outfit-empty {
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.weather-outfit-recommendations {
+  display: grid;
+  gap: 12px;
+}
+
+.weather-outfit-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fffaf0, #f6f8fb);
+}
+
+.weather-outfit-card-heading {
+  align-items: center;
+}
+
+.weather-outfit-card-heading h4 {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Bebas Neue", "Arial Black", sans-serif;
+  font-size: 1.15rem;
+}
+
+.weather-outfit-card-heading span {
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--sky);
+  color: var(--ink);
+  font-size: 0.52rem;
+  font-weight: 700;
+}
+
+.weather-outfit-reason,
+.weather-outfit-warning {
+  margin: 7px 0;
+  color: var(--muted);
+  font-size: 0.63rem;
+  line-height: 1.45;
+}
+
+.weather-outfit-warning {
+  padding: 7px 8px;
+  border-radius: 9px;
+  background: #fff1d4;
+  color: #684b1c;
+}
+
+.weather-outfit-pieces {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.weather-outfit-piece {
+  display: grid;
+  grid-template-rows: 92px auto auto;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(23, 23, 21, 0.08);
+  border-radius: 11px;
+  background: #fff;
+}
+
+.weather-outfit-piece img {
+  width: 100%;
+  height: 92px;
+  padding: 4px;
+  background: #f4f4f1;
+  object-fit: contain;
+}
+
+.weather-outfit-piece strong {
+  overflow: hidden;
+  padding: 5px 6px 0;
+  color: var(--ink);
+  font-size: 0.58rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weather-outfit-piece span {
+  padding: 2px 6px 5px;
+  color: var(--muted);
+  font-size: 0.52rem;
+}
+
+.weather-another-button {
+  margin-top: 12px;
+}
+
+.weather-another-button:disabled,
+.weather-location-button:disabled,
+.weather-location-picker button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 360px) {
+  .weather-card,
+  .weather-recommendation-section { padding: 12px; }
+  .weather-outfit-pieces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

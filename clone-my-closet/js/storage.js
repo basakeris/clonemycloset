@@ -69,7 +69,7 @@ export function loadItems() {
 
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length ? parsed : [...defaultItems];
+    return Array.isArray(parsed) ? parsed : [...defaultItems];
   } catch (error) {
     console.warn('Kıyafet verisi okunamadı, varsayılan veriler yüklendi.', error);
     return [...defaultItems];

@@ -10,7 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./css/style.css" />
     <link rel="stylesheet" href="./css/home.css" />
-    <link rel="stylesheet" href="./css/pages.css" />
+    <link rel="stylesheet" href="./css/pages.css?v=closet-delete-2" />
   </head>
   <body>
     <div class="phone-frame">
@@ -53,6 +53,7 @@
             <button class="menu-button" data-target="add">Kıyafet Ekle</button>
             <button class="menu-button" data-target="saved">Kaydedilen Kombinler</button>
             <button class="menu-button" data-target="calendar">Takvim</button>
+            <button class="menu-button" data-target="weather">Bugün Ne Giysem?</button>
           </div>
           <div class="filter-tabs" aria-label="Kıyafet filtreleri">
             <button class="filter-tab active" data-filter="all">Hepsi</button>
@@ -95,6 +96,23 @@
           <div class="create-actions">
             <button id="save-outfit-button" class="primary-button">Kombini Kaydet</button>
             <button id="view-saved-outfits-button" type="button" class="secondary-button">Kombini Gör</button>
+          </div>
+        </section>
+
+        <section id="screen-outfit-preview" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="create" aria-label="Kombin düzenlemeye dön">←</button>
+            <h2>Kombin Önizlemesi</h2>
+          </header>
+          <p class="outfit-preview-intro">Seçtiğin parçaları kaydetmeden önce birlikte gör.</p>
+          <div id="outfit-preview-empty" class="empty-state hidden">Henüz önizlenecek kıyafet seçmedin. Kombin oluştur ekranına dönüp parçalarını seç.</div>
+          <div id="outfit-preview-content" class="outfit-preview-content">
+            <div id="outfit-preview-board" class="saved-collage outfit-preview-board" aria-label="Seçili kombin önizlemesi"></div>
+            <div id="outfit-preview-pieces" class="outfit-preview-pieces"></div>
+          </div>
+          <div class="create-actions">
+            <button type="button" class="secondary-button" data-back="create">Düzenlemeye Dön</button>
+            <button id="preview-save-outfit-button" type="button" class="primary-button">Kombini Kaydet</button>
           </div>
         </section>
 
@@ -191,6 +209,51 @@
           <div id="saved-outfits" class="saved-outfits"></div>
         </section>
 
+        <section id="screen-weather" class="screen hidden">
+          <header class="top-bar">
+            <button class="back-button" data-back="closet" aria-label="Dolabıma dön">←</button>
+            <h2>Bugün Ne Giysem?</h2>
+          </header>
+          <section class="weather-card" aria-labelledby="weather-heading">
+            <div class="weather-card-header">
+              <div><span class="weather-eyebrow">BUGÜNÜN HAVASI</span><h3 id="weather-heading">Hava durumuna göre hazırlan</h3></div>
+              <span id="weather-icon" class="weather-icon" aria-hidden="true">🌤️</span>
+            </div>
+            <p id="weather-location-name" class="weather-location-name">Konumunu seç veya konum izni ver.</p>
+            <div id="weather-current" class="weather-current hidden">
+              <div class="weather-temperature"><strong id="weather-temperature">—°</strong><span id="weather-description">Hava durumu</span></div>
+              <div class="weather-facts">
+                <span>Hissedilen <strong id="weather-feels-like">—</strong></span>
+                <span>Yağış <strong id="weather-precipitation">—</strong></span>
+                <span>Rüzgâr <strong id="weather-wind">—</strong></span>
+              </div>
+              <small id="weather-updated" class="weather-updated"></small>
+              <a class="weather-attribution" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Hava verisi: Open-Meteo · CC BY 4.0</a>
+            </div>
+            <p id="weather-status" class="weather-status" role="status" aria-live="polite">Hava durumu için konumunu kullanabilir veya şehir seçebilirsin.</p>
+            <div class="weather-location-actions">
+              <button id="weather-use-location" class="weather-location-button" type="button">Konumumu kullan</button>
+              <form id="weather-city-form" class="weather-city-form">
+                <label for="weather-city-input">Şehir ara</label>
+                <div><input id="weather-city-input" type="search" autocomplete="address-level2" placeholder="Örn. İstanbul" required minlength="2" maxlength="80" /><button type="submit">Ara</button></div>
+              </form>
+            </div>
+            <div id="weather-location-picker" class="weather-location-picker hidden">
+              <label for="weather-location-select">Bulunan şehirler</label>
+              <div><select id="weather-location-select"></select><button id="weather-select-location" type="button">Bu şehri göster</button></div>
+            </div>
+          </section>
+          <section class="weather-recommendation-section" aria-labelledby="weather-recommendation-title">
+            <div class="weather-recommendation-heading">
+              <div><span class="weather-eyebrow">DOLABINDAN SEÇİLDİ</span><h3 id="weather-recommendation-title">Bugün Ne Giysem?</h3></div>
+              <span id="weather-recommendation-count" class="weather-recommendation-count"></span>
+            </div>
+            <p id="weather-outfit-empty" class="weather-outfit-empty">Hava durumunu yüklediğinde dolabındaki parçalara göre öneriler burada görünecek.</p>
+            <div id="weather-outfit-recommendations" class="weather-outfit-recommendations"></div>
+            <button id="weather-another-outfit" class="secondary-button weather-another-button" type="button" disabled>Başka Kombin Öner</button>
+          </section>
+        </section>
+
         <section id="screen-calendar" class="screen hidden">
           <header class="top-bar">
             <button class="back-button" data-back="closet" aria-label="Dolabıma dön">←</button>
@@ -234,6 +297,6 @@
       </div>
     </div>
 
-    <script type="module" src="./js/main.js?v=calendar-3"></script>
+    <script type="module" src="./js/main.js?v=closet-delete-2"></script>
   </body>
 </html>

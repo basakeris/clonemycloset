@@ -15,6 +15,7 @@ export function itemCardMarkup(item) {
     <article class="item-card" data-item-id="${item.id}">
       <img class="item-image" src="${item.image}" alt="${item.name}" />
       <div class="item-name">${item.name}</div>
+      <button class="closet-item-delete" type="button" data-delete-closet-item="${item.id}" aria-label="${item.name} kıyafetini dolaptan sil" title="Dolaptan sil">×</button>
     </article>
   `;
 }

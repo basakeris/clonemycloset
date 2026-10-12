@@ -9,13 +9,15 @@ import {
   readFileAsDataUrl,
   normalizeCategory,
   categoryName
-} from './storage.js?v=calendar-1';
+} from './storage.js?v=closet-delete-2';
 import {
   getVisibleItems,
   getItemById,
   renderGrid,
   choiceMarkup
-} from './closet.js';
+} from './closet.js?v=closet-delete-2';
+import { recommendWeatherOutfits } from './weather-outfits.mjs?v=weather-1';
+import { requestCurrentPosition } from './weather-client.mjs?v=weather-1';
 import {
   createEmptyOutfit,
   getCategoryItems,
@@ -24,6 +26,9 @@ import {
 } from './outfit.js?v=closet-only-1';
 
 const PROFILE_IMAGE_KEY = 'clone-my-closet-profile-image';
+const WEATHER_CITY_KEY = 'clone-my-closet-weather-city';
+const weatherState = { data: null, location: null, fetchedAt: 0, recommendations: [], offset: 0, locations: [], loading: false };
+const weatherResponseCache = new Map();
 
 const state = {
   screen: 'home',
@@ -57,9 +62,11 @@ const screens = {
   home: document.getElementById('screen-home'),
   closet: document.getElementById('screen-closet'),
   create: document.getElementById('screen-create'),
+  outfitPreview: document.getElementById('screen-outfit-preview'),
   add: document.getElementById('screen-add'),
   saved: document.getElementById('screen-saved'),
   calendar: document.getElementById('screen-calendar'),
+  weather: document.getElementById('screen-weather'),
   inspiration: document.getElementById('screen-inspiration'),
   camera: document.getElementById('screen-camera'),
   preview: document.getElementById('screen-preview'),
@@ -98,6 +105,7 @@ function bindEvents() {
   document.querySelectorAll('[data-target]').forEach((button) => {
     button.addEventListener('click', () => {
       if (button.dataset.target === 'calendar') renderCalendar();
+      if (button.dataset.target === 'weather') openWeatherScreen();
       showScreen(button.dataset.target);
     });
   });
@@ -160,28 +168,18 @@ function bindEvents() {
     });
   });
 
-  document.getElementById('save-outfit-button').addEventListener('click', () => {
-    if (!state.outfit.top || !state.outfit.bottom || !state.outfit.shoe) {
-      alert('En az üst, alt ve ayakkabı seçmelisiniz.');
-      return;
-    }
-
-    const layout = getCurrentCollageLayout();
-    const saved = saveOutfit(state.outfit, state.items, layout);
-    saved.layout = layout;
-    state.outfits = [saved, ...loadSavedOutfits().filter((item) => item.id !== saved.id)];
-    saveSavedOutfits(state.outfits);
-    state.outfit = createEmptyOutfit();
-    state.outfitLayout = {};
-    selectedCollageKey = null;
-    renderCreateScreen();
-    renderSavedOutfits();
-    showScreen('saved');
-  });
+  document.getElementById('save-outfit-button').addEventListener('click', saveCurrentOutfit);
+  document.getElementById('preview-save-outfit-button').addEventListener('click', saveCurrentOutfit);
 
   document.getElementById('view-saved-outfits-button').addEventListener('click', () => {
-    renderSavedOutfits();
-    showScreen('saved');
+    renderCurrentOutfitPreview();
+    showScreen('outfitPreview');
+  });
+
+  document.getElementById('closet-grid').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-delete-closet-item]');
+    if (!button) return;
+    deleteClosetItem(button.dataset.deleteClosetItem);
   });
 
   document.getElementById('calendar-previous').addEventListener('click', () => {
@@ -192,6 +190,19 @@ function bindEvents() {
     calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1);
     renderCalendar();
   });
+  document.getElementById('weather-use-location').addEventListener('click', loadWeatherFromDevice);
+  document.getElementById('weather-city-form').addEventListener('submit', searchWeatherCities);
+  document.getElementById('weather-select-location').addEventListener('click', () => {
+    const selected = weatherState.locations[Number(document.getElementById('weather-location-select').value)];
+    if (selected) loadWeatherForLocation(selected);
+  });
+  document.getElementById('weather-another-outfit').addEventListener('click', () => {
+    const count = weatherState.recommendations.length;
+    if (count < 2) return;
+    weatherState.offset = (weatherState.offset + 1) % count;
+    renderWeatherOutfits();
+  });
+
   document.getElementById('calendar-grid').addEventListener('click', handleCalendarGridClick);
   document.getElementById('calendar-add-form').addEventListener('submit', (event) => {
     event.preventDefault();
@@ -507,6 +518,43 @@ function renderCloset() {
   container.classList.toggle('hidden', visible.length === 0);
 }
 
+function deleteClosetItem(itemId) {
+  const item = getItemById(state.items, itemId);
+  if (!item) return;
+  if (!window.confirm(`“${item.name}” kıyafetini dolabından silmek istiyor musun? Kaydedilmiş kombinlerdeki görünümü korunur.`)) return;
+
+  preserveSavedOutfitItem(item);
+  state.items = state.items.filter((entry) => entry.id !== itemId);
+  saveItems(state.items);
+  Object.keys(state.outfit).forEach((key) => {
+    if (state.outfit[key] === itemId) {
+      state.outfit[key] = '';
+      delete state.outfitLayout[key];
+    }
+  });
+  if (selectedCollageKey && !state.outfit[selectedCollageKey]) selectedCollageKey = null;
+
+  renderCloset();
+  renderCreateScreen();
+  renderSavedOutfits();
+  renderCalendar();
+  if (weatherState.data) refreshWeatherRecommendations(weatherState.data);
+}
+
+function preserveSavedOutfitItem(item) {
+  const outfits = loadSavedOutfits();
+  let changed = false;
+  outfits.forEach((entry) => {
+    Object.entries(entry.outfit || {}).forEach(([key, itemId]) => {
+      if (itemId !== item.id || entry.itemSnapshots?.[key]) return;
+      entry.itemSnapshots ||= {};
+      entry.itemSnapshots[key] = JSON.parse(JSON.stringify(item));
+      changed = true;
+    });
+  });
+  if (changed) saveSavedOutfits(outfits);
+}
+
 function renderProfilePhoto() {
   const photo = localStorage.getItem(PROFILE_IMAGE_KEY);
   const image = document.getElementById('profile-avatar-image');
@@ -539,6 +587,239 @@ async function updateProfilePhoto(file) {
   }
 }
 
+
+function openWeatherScreen() {
+  if (weatherState.data && Date.now() - weatherState.fetchedAt < 10 * 60 * 1000) {
+    renderWeatherSummary(weatherState.data);
+    refreshWeatherRecommendations(weatherState.data);
+    return;
+  }
+  if (weatherState.location) {
+    loadWeatherForLocation(weatherState.location);
+    return;
+  }
+  const lastCity = localStorage.getItem(WEATHER_CITY_KEY);
+  if (lastCity) {
+    searchWeatherCityByName(lastCity);
+    return;
+  }
+  loadWeatherFromDevice();
+}
+
+function setWeatherStatus(message, isError = false) {
+  const status = document.getElementById('weather-status');
+  status.textContent = message;
+  status.classList.toggle('is-error', isError);
+}
+
+async function loadWeatherFromDevice() {
+  setWeatherStatus('Konum alınıyor…');
+  try {
+    const coords = await requestCurrentPosition(navigator.geolocation);
+    await loadWeatherForLocation({ ...coords, name: 'Konumum', timezone: 'auto' });
+  } catch (error) {
+    const denied = error?.code === 1;
+    const unsupported = error?.code === 'UNAVAILABLE';
+    const detail = denied
+      ? 'Konum izni verilmedi. Şehir arayarak hava durumunu görebilirsin.'
+      : unsupported
+        ? 'Bu tarayıcı konum paylaşımını desteklemiyor. Şehir arayarak devam et.'
+        : 'Konum alınamadı. Şehir arayarak devam edebilirsin.';
+    setWeatherStatus(detail, !denied);
+  }
+}
+
+async function weatherJson(url) {
+  const cached = weatherResponseCache.get(url);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  const response = await fetch(url, { headers: { Accept: 'application/json' } });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.detail || 'Hava durumu alınamadı. Tekrar deneyin.');
+  weatherResponseCache.set(url, { value: result, expiresAt: Date.now() + 10 * 60 * 1000 });
+  return result;
+}
+
+async function searchWeatherCities(event) {
+  event?.preventDefault();
+  const input = document.getElementById('weather-city-input');
+  const city = input.value.trim();
+  if (city.length < 2) {
+    setWeatherStatus('En az iki harfli bir şehir adı yaz.', true);
+    return;
+  }
+  await searchWeatherCityByName(city);
+}
+
+async function searchWeatherCityByName(city) {
+  setWeatherStatus('Şehir aranıyor…');
+  document.getElementById('weather-location-picker').classList.add('hidden');
+  try {
+    const result = await weatherJson(`/api/weather/locations?city=${encodeURIComponent(city)}`);
+    weatherState.locations = result;
+    const select = document.getElementById('weather-location-select');
+    select.replaceChildren();
+    result.forEach((location, index) => {
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = [location.name, location.admin1, location.country].filter(Boolean).join(', ');
+      select.append(option);
+    });
+    document.getElementById('weather-location-picker').classList.remove('hidden');
+    setWeatherStatus('Şehrini seçip “Bu şehri göster” düğmesine bas.');
+  } catch (error) {
+    setWeatherStatus(error.message || 'Şehir bulunamadı. Başka bir şehir deneyin.', true);
+  }
+}
+
+async function loadWeatherForLocation(location) {
+  if (weatherState.loading) return;
+  weatherState.loading = true;
+  weatherState.location = { ...location };
+  document.getElementById('weather-use-location').disabled = true;
+  document.getElementById('weather-select-location').disabled = true;
+  setWeatherStatus('Güncel hava durumu yükleniyor…');
+  try {
+    const params = new URLSearchParams({
+      latitude: String(location.latitude),
+      longitude: String(location.longitude),
+      city: location.name || 'Konumum',
+      timezone: location.timezone || 'auto'
+    });
+    const data = await weatherJson(`/api/weather?${params}`);
+    weatherState.data = data;
+    weatherState.fetchedAt = Date.now();
+    if (location.name && location.name !== 'Konumum') localStorage.setItem(WEATHER_CITY_KEY, location.name);
+    renderWeatherSummary(data);
+    await refreshWeatherRecommendations(data);
+    setWeatherStatus('Hava durumu güncel. Öneriler yalnızca dolabındaki parçalardan hazırlandı.');
+  } catch (error) {
+    setWeatherStatus(error.message || 'Hava durumu şu anda alınamıyor. Dolabın ve diğer ekranların kullanılmaya devam eder.', true);
+  } finally {
+    weatherState.loading = false;
+    document.getElementById('weather-use-location').disabled = false;
+    document.getElementById('weather-select-location').disabled = false;
+  }
+}
+
+async function refreshWeatherRecommendations(data) {
+  const weatherItems = await Promise.all(state.items.map(async (item) => {
+    try {
+      let features = visualFeatureCache.get(item.id);
+      if (!features) {
+        features = await getImageFeatures(item.image);
+        visualFeatureCache.set(item.id, features);
+      }
+      return { ...item, colorProfile: Array.from(features.colors) };
+    } catch (error) {
+      console.debug('Kıyafet rengi okunamadı; diğer bilgilerle öneri sürüyor.', error);
+      return item;
+    }
+  }));
+  weatherState.recommendations = recommendWeatherOutfits(weatherItems, data);
+  weatherState.offset = 0;
+  renderWeatherOutfits();
+}
+
+function weatherDescription(code) {
+  const value = Number(code);
+  if (value === 0) return ['Açık', '☀️'];
+  if ([1, 2].includes(value)) return ['Parçalı bulutlu', '⛅'];
+  if (value === 3) return ['Bulutlu', '☁️'];
+  if ([45, 48].includes(value)) return ['Sisli', '🌫️'];
+  if ([51, 53, 55, 56, 57].includes(value)) return ['Çiseli', '🌦️'];
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(value)) return ['Yağmurlu', '🌧️'];
+  if ([71, 73, 75, 77, 85, 86].includes(value)) return ['Karlı', '❄️'];
+  if ([95, 96, 99].includes(value)) return ['Gök gürültülü', '⛈️'];
+  return ['Değişken', '🌤️'];
+}
+
+function renderWeatherSummary(data) {
+  const [description, icon] = weatherDescription(data.weatherCode);
+  document.getElementById('weather-location-name').textContent = data.city || 'Konumum';
+  document.getElementById('weather-icon').textContent = icon;
+  document.getElementById('weather-description').textContent = description;
+  document.getElementById('weather-temperature').textContent = `${Math.round(data.temperature)}°`;
+  document.getElementById('weather-feels-like').textContent = `${Math.round(data.apparentTemperature)}°C`;
+  document.getElementById('weather-precipitation').textContent = data.precipitationProbability == null ? 'Veri yok' : `%${Math.round(data.precipitationProbability)}`;
+  document.getElementById('weather-wind').textContent = `${Math.round(data.windSpeed)} km/sa`;
+  document.getElementById('weather-updated').textContent = data.time ? `Son ölçüm: ${data.time.replace('T', ' ')}` : '';
+  document.getElementById('weather-current').classList.remove('hidden');
+  document.getElementById('weather-location-picker').classList.add('hidden');
+}
+
+function renderWeatherOutfits() {
+  const container = document.getElementById('weather-outfit-recommendations');
+  const empty = document.getElementById('weather-outfit-empty');
+  const button = document.getElementById('weather-another-outfit');
+  const countLabel = document.getElementById('weather-recommendation-count');
+  const recommendations = weatherState.recommendations;
+  container.replaceChildren();
+  if (!weatherState.data) {
+    empty.textContent = 'Hava durumunu yüklediğinde dolabındaki parçalara göre öneriler burada görünecek.';
+    empty.classList.remove('hidden');
+    countLabel.textContent = '';
+    button.disabled = true;
+    return;
+  }
+  if (!recommendations.length) {
+    empty.textContent = 'Dolabında henüz öneri oluşturabilecek kayıtlı kıyafet yok. Önce birkaç parça ekle.';
+    empty.classList.remove('hidden');
+    countLabel.textContent = '0 öneri';
+    button.disabled = true;
+    return;
+  }
+  empty.classList.add('hidden');
+  const count = recommendations.length;
+  const start = weatherState.offset % count;
+  const shown = Array.from({ length: Math.min(3, count) }, (_, index) => recommendations[(start + index) % count]);
+  countLabel.textContent = `${count} farklı öneri`;
+  button.disabled = count < 2;
+  shown.forEach((recommendation, index) => {
+    const card = document.createElement('article');
+    card.className = 'weather-outfit-card';
+    const heading = document.createElement('div');
+    heading.className = 'weather-outfit-card-heading';
+    const title = document.createElement('h4');
+    title.textContent = shown.length > 1 ? `Öneri ${((start + index) % count) + 1}` : 'Önerilen kombin';
+    const badge = document.createElement('span');
+    badge.textContent = Math.round(recommendation.score) >= 7 ? 'Hava için ideal' : 'Dolabından seçildi';
+    heading.append(title, badge);
+    const reason = document.createElement('p');
+    reason.className = 'weather-outfit-reason';
+    reason.textContent = recommendation.reason;
+    const pieces = document.createElement('div');
+    pieces.className = 'weather-outfit-pieces';
+    const slots = [
+      ['Üst', recommendation.top], ['Alt', recommendation.bottom],
+      ['Dış giyim', recommendation.outerwear], ['Ayakkabı', recommendation.shoe],
+      ['Aksesuar', recommendation.accessory]
+    ];
+    slots.filter(([, item]) => item).forEach(([label, item]) => {
+      const piece = document.createElement('div');
+      piece.className = 'weather-outfit-piece';
+      const image = document.createElement('img');
+      image.src = item.image;
+      image.alt = item.name || label;
+      image.loading = 'lazy';
+      image.addEventListener('error', () => { image.src = './assets/images/sample-item.svg'; }, { once: true });
+      const name = document.createElement('strong');
+      name.textContent = item.name || label;
+      const category = document.createElement('span');
+      category.textContent = label;
+      piece.append(image, name, category);
+      pieces.append(piece);
+    });
+    card.append(heading, reason, pieces);
+    recommendation.warnings.forEach((warning) => {
+      const note = document.createElement('p');
+      note.className = 'weather-outfit-warning';
+      note.textContent = warning;
+      card.append(note);
+    });
+    container.append(card);
+  });
+}
+
 function renderCreateScreen() {
   const slotMap = {
     top: document.querySelector('.slot-selector[data-slot="top"]'),
@@ -557,6 +838,60 @@ function renderCreateScreen() {
   });
 
   renderOutfitCollage();
+}
+
+function renderCurrentOutfitPreview() {
+  const board = document.getElementById('outfit-preview-board');
+  const pieces = document.getElementById('outfit-preview-pieces');
+  const empty = document.getElementById('outfit-preview-empty');
+  const content = document.getElementById('outfit-preview-content');
+  const selected = ['top', 'bottom', 'shoe', 'accessory']
+    .map((key) => ({ key, item: getItemById(state.items, state.outfit[key]) }))
+    .filter(({ item }) => item);
+
+  board.replaceChildren();
+  pieces.replaceChildren();
+  empty.classList.toggle('hidden', selected.length > 0);
+  content.classList.toggle('hidden', selected.length === 0);
+  const canSave = Boolean(state.outfit.top && state.outfit.bottom && state.outfit.shoe);
+  document.getElementById('preview-save-outfit-button').disabled = !canSave;
+  if (selected.length) {
+    renderSavedCollage(board, { outfit: state.outfit, layout: getCurrentCollageLayout() });
+    selected.forEach(({ key, item }) => {
+      const piece = document.createElement('article');
+      piece.className = 'outfit-preview-piece';
+      const image = document.createElement('img');
+      image.src = item.image;
+      image.alt = item.name;
+      const text = document.createElement('div');
+      const category = document.createElement('small');
+      category.textContent = categoryName(key);
+      const name = document.createElement('strong');
+      name.textContent = item.name;
+      text.append(category, name);
+      piece.append(image, text);
+      pieces.append(piece);
+    });
+  }
+}
+
+function saveCurrentOutfit() {
+  if (!state.outfit.top || !state.outfit.bottom || !state.outfit.shoe) {
+    alert('Kaydetmek için en az üst, alt ve ayakkabı seçmelisiniz.');
+    return;
+  }
+
+  const layout = getCurrentCollageLayout();
+  const saved = saveOutfit(state.outfit, state.items, layout);
+  saved.layout = layout;
+  state.outfits = [saved, ...loadSavedOutfits().filter((item) => item.id !== saved.id)];
+  saveSavedOutfits(state.outfits);
+  state.outfit = createEmptyOutfit();
+  state.outfitLayout = {};
+  selectedCollageKey = null;
+  renderCreateScreen();
+  renderSavedOutfits();
+  showScreen('saved');
 }
 
 const collageDefaults = {
@@ -953,7 +1288,7 @@ function renderSavedCollage(board, entry) {
   let imageCount = 0;
 
   keys.forEach((key) => {
-    const item = getItemById(state.items, entry.outfit?.[key]);
+    const item = entry.itemSnapshots?.[key] || getItemById(state.items, entry.outfit?.[key]);
     if (!item) return;
 
     const layout = entry.layout?.[key] || { itemId: item.id, ...collageDefaults[key] };
