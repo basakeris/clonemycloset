@@ -9,8 +9,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./css/style.css" />
-    <link rel="stylesheet" href="./css/home.css" />
-    <link rel="stylesheet" href="./css/pages.css?v=closet-delete-2" />
+    <link rel="stylesheet" href="./css/home.css?v=home-theme-1" />
+    <link rel="stylesheet" href="./css/pages.css?v=saved-grid-1" />
   </head>
   <body>
     <div class="phone-frame">
@@ -54,6 +54,7 @@
             <button class="menu-button" data-target="saved">Kaydedilen Kombinler</button>
             <button class="menu-button" data-target="calendar">Takvim</button>
             <button class="menu-button" data-target="weather">Bugün Ne Giysem?</button>
+            <button class="menu-button" data-target="inspiration">Find It in My Closet</button>
           </div>
           <div class="filter-tabs" aria-label="Kıyafet filtreleri">
             <button class="filter-tab active" data-filter="all">Hepsi</button>
@@ -186,15 +187,37 @@
         <section id="screen-inspiration" class="screen hidden">
           <header class="top-bar">
             <button class="back-button" data-back="closet" aria-label="Dolabıma dön">←</button>
-            <h2>Lookbooks</h2>
+            <h2>Find It in My Closet</h2>
           </header>
-          <p class="inspiration-intro">Pinterest’ten bir kombin veya kıyafet fotoğrafı seç. Dolabındaki renk ve görsel benzerliğine göre parçaları bulalım.</p>
+          <p class="inspiration-intro">Bir kombin ya da kıyafet fotoğrafı yükle. Tek parça arayabilir veya kombin fotoğrafındaki parçaları sırayla kırpıp dolabında arayabilirsin.</p>
           <label class="inspiration-upload" for="inspiration-image-input">
             <span class="inspiration-upload-icon" aria-hidden="true">＋</span>
             <strong>Fotoğraf seç</strong>
             <small>JPG, PNG veya WEBP</small>
           </label>
           <input id="inspiration-image-input" class="file-input-hidden" type="file" accept="image/*" />
+          <div id="inspiration-search-tools" class="inspiration-search-tools hidden">
+            <div id="inspiration-crop-stage" class="inspiration-crop-stage" aria-label="Aranacak kıyafeti seçmek için fotoğraf üzerinde sürükle">
+              <img id="inspiration-crop-image" alt="Arama fotoğrafı" />
+              <div id="inspiration-crop-selection" class="inspiration-crop-selection hidden" aria-hidden="true"></div>
+            </div>
+            <p class="inspiration-crop-hint">Fotoğrafın tamamını aramak için seçim yapma. Belirli bir parçayı aramak için görsel üzerinde sürükleyerek alan seç.</p>
+            <p class="inspiration-crop-hint">Tam kombin modunda her kıyafeti ayrı ayrı kırpıp arat. Kategori tahmini görsel oranına dayalıdır; daha doğru sonuç için kategoriyi kendin seç.</p>
+            <div class="inspiration-query-controls">
+              <label>Fotoğraf türü
+                <select id="inspiration-mode"><option value="single">Tek kıyafet</option><option value="outfit">Tam kombin</option></select>
+              </label>
+              <label>Aranacak kategori
+                <select id="inspiration-category">
+                  <option value="all">Otomatik / tüm dolap</option><option value="top">Üst giyim</option><option value="bottom">Alt giyim</option><option value="shoe">Ayakkabı</option><option value="accessory">Dış giyim / aksesuar</option>
+                </select>
+              </label>
+            </div>
+            <div class="inspiration-query-actions">
+              <button id="inspiration-search-button" class="primary-button" type="button">Bu alanı dolabımda ara</button>
+              <button id="inspiration-reset-button" class="secondary-button" type="button">Yeni fotoğraf</button>
+            </div>
+          </div>
           <div id="inspiration-loading" class="empty-state hidden" role="status">Fotoğraf karşılaştırılıyor…</div>
           <div id="inspiration-results" class="inspiration-results hidden"></div>
         </section>
@@ -219,7 +242,7 @@
               <div><span class="weather-eyebrow">BUGÜNÜN HAVASI</span><h3 id="weather-heading">Hava durumuna göre hazırlan</h3></div>
               <span id="weather-icon" class="weather-icon" aria-hidden="true">🌤️</span>
             </div>
-            <p id="weather-location-name" class="weather-location-name">Konumunu seç veya konum izni ver.</p>
+            <p id="weather-location-name" class="weather-location-name">Şehrini girerek güncel havayı gör.</p>
             <div id="weather-current" class="weather-current hidden">
               <div class="weather-temperature"><strong id="weather-temperature">—°</strong><span id="weather-description">Hava durumu</span></div>
               <div class="weather-facts">
@@ -230,23 +253,18 @@
               <small id="weather-updated" class="weather-updated"></small>
               <a class="weather-attribution" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Hava verisi: Open-Meteo · CC BY 4.0</a>
             </div>
-            <p id="weather-status" class="weather-status" role="status" aria-live="polite">Hava durumu için konumunu kullanabilir veya şehir seçebilirsin.</p>
+            <p id="weather-status" class="weather-status" role="status" aria-live="polite">Şehir adını yazıp Ara’ya bas.</p>
             <div class="weather-location-actions">
-              <button id="weather-use-location" class="weather-location-button" type="button">Konumumu kullan</button>
               <form id="weather-city-form" class="weather-city-form">
-                <label for="weather-city-input">Şehir ara</label>
-                <div><input id="weather-city-input" type="search" autocomplete="address-level2" placeholder="Örn. İstanbul" required minlength="2" maxlength="80" /><button type="submit">Ara</button></div>
+                <label for="weather-city-input">Şehrin</label>
+                <div><input id="weather-city-input" type="search" autocomplete="address-level2" placeholder="Şehir adını yaz" required minlength="2" maxlength="80" /><button type="submit">Göster</button></div>
               </form>
-            </div>
-            <div id="weather-location-picker" class="weather-location-picker hidden">
-              <label for="weather-location-select">Bulunan şehirler</label>
-              <div><select id="weather-location-select"></select><button id="weather-select-location" type="button">Bu şehri göster</button></div>
             </div>
           </section>
           <section class="weather-recommendation-section" aria-labelledby="weather-recommendation-title">
             <div class="weather-recommendation-heading">
               <div><span class="weather-eyebrow">DOLABINDAN SEÇİLDİ</span><h3 id="weather-recommendation-title">Bugün Ne Giysem?</h3></div>
-              <span id="weather-recommendation-count" class="weather-recommendation-count"></span>
+              <span id="weather-recommendation-count" class="weather-recommendation-count" aria-hidden="true"></span>
             </div>
             <p id="weather-outfit-empty" class="weather-outfit-empty">Hava durumunu yüklediğinde dolabındaki parçalara göre öneriler burada görünecek.</p>
             <div id="weather-outfit-recommendations" class="weather-outfit-recommendations"></div>
@@ -297,6 +315,6 @@
       </div>
     </div>
 
-    <script type="module" src="./js/main.js?v=closet-delete-2"></script>
+    <script type="module" src="./js/main.js?v=saved-grid-1"></script>
   </body>
 </html>

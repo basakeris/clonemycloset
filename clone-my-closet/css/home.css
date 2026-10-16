@@ -4,10 +4,13 @@
   align-items: flex-start;
   justify-content: center;
   text-align: center;
-  background-color: var(--paper);
-  background-image: none;
+  background-color: var(--cream);
   padding-top: 104px;
-  background-image: radial-gradient(circle at 50% 28%, #fff2b8 0, #ffe47a 58%, #f8d76a 100%);
+  background-image:
+    radial-gradient(ellipse at 9% 17%, rgba(245, 169, 208, 0.78) 0, rgba(245, 169, 208, 0) 39%),
+    radial-gradient(ellipse at 94% 36%, rgba(185, 207, 243, 0.88) 0, rgba(185, 207, 243, 0) 38%),
+    radial-gradient(ellipse at 47% 106%, rgba(181, 204, 131, 0.76) 0, rgba(181, 204, 131, 0) 45%),
+    linear-gradient(145deg, #fffaf0 4%, #fff0c2 58%, #ffe47a 100%);
 }
 
 .home-content {
@@ -43,7 +46,7 @@
   align-items: center;
   gap: 0.05em;
   transform: translateY(12px);
-  text-shadow: none;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.52);
 }
 
 .title-line {

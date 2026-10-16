@@ -17,7 +17,7 @@ import {
   choiceMarkup
 } from './closet.js?v=closet-delete-2';
 import { recommendWeatherOutfits } from './weather-outfits.mjs?v=weather-1';
-import { requestCurrentPosition } from './weather-client.mjs?v=weather-1';
+import { guessGarmentCategory, matchGroup, rankClosetItems, validateImageFile } from './find-it.mjs?v=find-it-1';
 import {
   createEmptyOutfit,
   getCategoryItems,
@@ -27,7 +27,7 @@ import {
 
 const PROFILE_IMAGE_KEY = 'clone-my-closet-profile-image';
 const WEATHER_CITY_KEY = 'clone-my-closet-weather-city';
-const weatherState = { data: null, location: null, fetchedAt: 0, recommendations: [], offset: 0, locations: [], loading: false };
+const weatherState = { data: null, location: null, fetchedAt: 0, recommendations: [], offset: 0, loading: false };
 const weatherResponseCache = new Map();
 
 const state = {
@@ -85,6 +85,9 @@ let flashEnabled = false;
 let originalPhoto = '';
 let photoToSave = '';
 const visualFeatureCache = new Map();
+let inspirationImageData = '';
+let inspirationSelection = null;
+let inspirationSearches = [];
 
 function init() {
   state.items = loadItems();
@@ -190,12 +193,7 @@ function bindEvents() {
     calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1);
     renderCalendar();
   });
-  document.getElementById('weather-use-location').addEventListener('click', loadWeatherFromDevice);
   document.getElementById('weather-city-form').addEventListener('submit', searchWeatherCities);
-  document.getElementById('weather-select-location').addEventListener('click', () => {
-    const selected = weatherState.locations[Number(document.getElementById('weather-location-select').value)];
-    if (selected) loadWeatherForLocation(selected);
-  });
   document.getElementById('weather-another-outfit').addEventListener('click', () => {
     const count = weatherState.recommendations.length;
     if (count < 2) return;
@@ -289,7 +287,36 @@ function bindEvents() {
     const [file] = event.target.files;
     event.target.value = '';
     if (!file) return;
-    await findSimilarItems(file);
+    const imageError = validateImageFile(file);
+    if (imageError) {
+      showInspirationError(imageError);
+      return;
+    }
+    try {
+      inspirationImageData = await readFileAsDataUrl(file);
+      inspirationSearches = [];
+      inspirationSelection = null;
+      document.getElementById('inspiration-crop-image').src = inspirationImageData;
+      document.getElementById('inspiration-crop-selection').classList.add('hidden');
+      document.getElementById('inspiration-search-tools').classList.remove('hidden');
+      document.getElementById('inspiration-results').replaceChildren();
+      document.getElementById('inspiration-results').classList.add('hidden');
+      showScreen('inspiration');
+    } catch (error) {
+      showInspirationError('Fotoğraf okunamadı. Başka bir görsel seçmeyi dene.');
+    }
+  });
+
+  bindInspirationCropSelection();
+  document.getElementById('inspiration-search-button').addEventListener('click', searchInspirationSelection);
+  document.getElementById('inspiration-reset-button').addEventListener('click', () => {
+    inspirationImageData = '';
+    inspirationSelection = null;
+    inspirationSearches = [];
+    document.getElementById('inspiration-search-tools').classList.add('hidden');
+    document.getElementById('inspiration-results').replaceChildren();
+    document.getElementById('inspiration-results').classList.add('hidden');
+    document.getElementById('inspiration-image-input').click();
   });
 
   document.getElementById('close-modal').addEventListener('click', closeModal);
@@ -599,11 +626,8 @@ function openWeatherScreen() {
     return;
   }
   const lastCity = localStorage.getItem(WEATHER_CITY_KEY);
-  if (lastCity) {
-    searchWeatherCityByName(lastCity);
-    return;
-  }
-  loadWeatherFromDevice();
+  document.getElementById('weather-city-input').value = lastCity || '';
+  setWeatherStatus('Şehir adını yazıp “Göster” düğmesine bas.');
 }
 
 function setWeatherStatus(message, isError = false) {
@@ -612,21 +636,13 @@ function setWeatherStatus(message, isError = false) {
   status.classList.toggle('is-error', isError);
 }
 
-async function loadWeatherFromDevice() {
-  setWeatherStatus('Konum alınıyor…');
-  try {
-    const coords = await requestCurrentPosition(navigator.geolocation);
-    await loadWeatherForLocation({ ...coords, name: 'Konumum', timezone: 'auto' });
-  } catch (error) {
-    const denied = error?.code === 1;
-    const unsupported = error?.code === 'UNAVAILABLE';
-    const detail = denied
-      ? 'Konum izni verilmedi. Şehir arayarak hava durumunu görebilirsin.'
-      : unsupported
-        ? 'Bu tarayıcı konum paylaşımını desteklemiyor. Şehir arayarak devam et.'
-        : 'Konum alınamadı. Şehir arayarak devam edebilirsin.';
-    setWeatherStatus(detail, !denied);
-  }
+function showWeatherServerLink(message) {
+  const status = document.getElementById('weather-status');
+  const link = document.createElement('a');
+  link.href = 'http://127.0.0.1:8000/';
+  link.textContent = 'Uygulamayı aç';
+  status.replaceChildren(document.createTextNode(`${message} `), link);
+  status.classList.add('is-error');
 }
 
 async function weatherJson(url) {
@@ -651,21 +667,20 @@ async function searchWeatherCities(event) {
 }
 
 async function searchWeatherCityByName(city) {
+  if (window.location.protocol === 'file:') {
+    showWeatherServerLink('Hava durumu dosya görünümünde kullanılamıyor.');
+    return;
+  }
   setWeatherStatus('Şehir aranıyor…');
-  document.getElementById('weather-location-picker').classList.add('hidden');
   try {
     const result = await weatherJson(`/api/weather/locations?city=${encodeURIComponent(city)}`);
-    weatherState.locations = result;
-    const select = document.getElementById('weather-location-select');
-    select.replaceChildren();
-    result.forEach((location, index) => {
-      const option = document.createElement('option');
-      option.value = String(index);
-      option.textContent = [location.name, location.admin1, location.country].filter(Boolean).join(', ');
-      select.append(option);
-    });
-    document.getElementById('weather-location-picker').classList.remove('hidden');
-    setWeatherStatus('Şehrini seçip “Bu şehri göster” düğmesine bas.');
+    const normalize = (value) => String(value || '').trim().toLocaleLowerCase('tr-TR');
+    const cityKey = normalize(city);
+    const selected = result.find((location) => normalize(location.country) === 'türkiye' && normalize(location.name) === cityKey)
+      || result.find((location) => normalize(location.country) === 'türkiye' && normalize(location.admin1) === cityKey)
+      || result.find((location) => normalize(location.country) === 'türkiye')
+      || result[0];
+    await loadWeatherForLocation(selected);
   } catch (error) {
     setWeatherStatus(error.message || 'Şehir bulunamadı. Başka bir şehir deneyin.', true);
   }
@@ -675,8 +690,6 @@ async function loadWeatherForLocation(location) {
   if (weatherState.loading) return;
   weatherState.loading = true;
   weatherState.location = { ...location };
-  document.getElementById('weather-use-location').disabled = true;
-  document.getElementById('weather-select-location').disabled = true;
   setWeatherStatus('Güncel hava durumu yükleniyor…');
   try {
     const params = new URLSearchParams({
@@ -696,8 +709,6 @@ async function loadWeatherForLocation(location) {
     setWeatherStatus(error.message || 'Hava durumu şu anda alınamıyor. Dolabın ve diğer ekranların kullanılmaya devam eder.', true);
   } finally {
     weatherState.loading = false;
-    document.getElementById('weather-use-location').disabled = false;
-    document.getElementById('weather-select-location').disabled = false;
   }
 }
 
@@ -744,7 +755,6 @@ function renderWeatherSummary(data) {
   document.getElementById('weather-wind').textContent = `${Math.round(data.windSpeed)} km/sa`;
   document.getElementById('weather-updated').textContent = data.time ? `Son ölçüm: ${data.time.replace('T', ' ')}` : '';
   document.getElementById('weather-current').classList.remove('hidden');
-  document.getElementById('weather-location-picker').classList.add('hidden');
 }
 
 function renderWeatherOutfits() {
@@ -772,21 +782,15 @@ function renderWeatherOutfits() {
   const count = recommendations.length;
   const start = weatherState.offset % count;
   const shown = Array.from({ length: Math.min(3, count) }, (_, index) => recommendations[(start + index) % count]);
-  countLabel.textContent = `${count} farklı öneri`;
+  countLabel.textContent = '';
   button.disabled = count < 2;
   shown.forEach((recommendation, index) => {
     const card = document.createElement('article');
     card.className = 'weather-outfit-card';
-    const heading = document.createElement('div');
-    heading.className = 'weather-outfit-card-heading';
-    const title = document.createElement('h4');
-    title.textContent = shown.length > 1 ? `Öneri ${((start + index) % count) + 1}` : 'Önerilen kombin';
-    const badge = document.createElement('span');
-    badge.textContent = Math.round(recommendation.score) >= 7 ? 'Hava için ideal' : 'Dolabından seçildi';
-    heading.append(title, badge);
-    const reason = document.createElement('p');
-    reason.className = 'weather-outfit-reason';
-    reason.textContent = recommendation.reason;
+    const heading = document.createElement('h4');
+    heading.className = 'weather-outfit-card-title';
+    heading.textContent = `Öneri ${index + 1}`;
+    card.setAttribute('aria-label', `Öneri ${index + 1}`);
     const pieces = document.createElement('div');
     pieces.className = 'weather-outfit-pieces';
     const slots = [
@@ -797,25 +801,16 @@ function renderWeatherOutfits() {
     slots.filter(([, item]) => item).forEach(([label, item]) => {
       const piece = document.createElement('div');
       piece.className = 'weather-outfit-piece';
+      piece.setAttribute('aria-label', `${label}: ${item.name || 'Dolap parçası'}`);
       const image = document.createElement('img');
-      image.src = item.image;
-      image.alt = item.name || label;
+      image.src = item.image || './assets/images/sample-item.svg';
+      image.alt = `${label}: ${item.name || 'Dolap parçası'}`;
       image.loading = 'lazy';
       image.addEventListener('error', () => { image.src = './assets/images/sample-item.svg'; }, { once: true });
-      const name = document.createElement('strong');
-      name.textContent = item.name || label;
-      const category = document.createElement('span');
-      category.textContent = label;
-      piece.append(image, name, category);
+      piece.append(image);
       pieces.append(piece);
     });
-    card.append(heading, reason, pieces);
-    recommendation.warnings.forEach((warning) => {
-      const note = document.createElement('p');
-      note.className = 'weather-outfit-warning';
-      note.textContent = warning;
-      card.append(note);
-    });
+    card.append(heading, pieces);
     container.append(card);
   });
 }
@@ -1312,6 +1307,107 @@ function renderSavedCollage(board, entry) {
   }
 }
 
+function bindInspirationCropSelection() {
+  const stage = document.getElementById('inspiration-crop-stage');
+  const image = document.getElementById('inspiration-crop-image');
+  const overlay = document.getElementById('inspiration-crop-selection');
+  let startPoint = null;
+
+  const updateSelection = (event) => {
+    if (!startPoint) return;
+    const imageRect = image.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const currentX = Math.max(imageRect.left, Math.min(imageRect.right, event.clientX));
+    const currentY = Math.max(imageRect.top, Math.min(imageRect.bottom, event.clientY));
+    const left = Math.min(startPoint.x, currentX);
+    const top = Math.min(startPoint.y, currentY);
+    const width = Math.abs(currentX - startPoint.x);
+    const height = Math.abs(currentY - startPoint.y);
+    Object.assign(overlay.style, { left: `${left - stageRect.left}px`, top: `${top - stageRect.top}px`, width: `${width}px`, height: `${height}px` });
+    overlay.classList.remove('hidden');
+    inspirationSelection = width > 8 && height > 8 ? {
+      x: (left - imageRect.left) / imageRect.width, y: (top - imageRect.top) / imageRect.height,
+      width: width / imageRect.width, height: height / imageRect.height
+    } : null;
+  };
+  stage.addEventListener('pointerdown', (event) => {
+    if (event.target !== image || !inspirationImageData) return;
+    const rect = image.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return;
+    startPoint = { x: event.clientX, y: event.clientY };
+    inspirationSelection = null;
+    overlay.classList.add('hidden');
+    stage.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  stage.addEventListener('pointermove', updateSelection);
+  const finishSelection = (event) => {
+    if (!startPoint) return;
+    updateSelection(event);
+    startPoint = null;
+  };
+  stage.addEventListener('pointerup', finishSelection);
+  stage.addEventListener('pointercancel', finishSelection);
+}
+
+function cropInspirationImage() {
+  const image = document.getElementById('inspiration-crop-image');
+  if (!image.complete || !image.naturalWidth) throw new Error('Fotoğraf açılamadı.');
+  const crop = inspirationSelection;
+  const canvas = document.createElement('canvas');
+  const sourceX = crop ? Math.round(crop.x * image.naturalWidth) : 0;
+  const sourceY = crop ? Math.round(crop.y * image.naturalHeight) : 0;
+  const width = crop ? Math.max(1, Math.round(crop.width * image.naturalWidth)) : image.naturalWidth;
+  const height = crop ? Math.max(1, Math.round(crop.height * image.naturalHeight)) : image.naturalHeight;
+  canvas.width = Math.min(width, 1600);
+  canvas.height = Math.min(height, 1600);
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('Fotoğraf işlenemedi.');
+  context.drawImage(image, sourceX, sourceY, width, height, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.9);
+}
+
+async function searchInspirationSelection() {
+  const button = document.getElementById('inspiration-search-button');
+  if (!inspirationImageData) return showInspirationError('Önce bir fotoğraf seç.');
+  button.disabled = true;
+  button.textContent = 'Aranıyor…';
+  try {
+    const cropData = cropInspirationImage();
+    const mode = document.getElementById('inspiration-mode').value;
+    const selectedCategory = document.getElementById('inspiration-category').value;
+    const dimensions = await getImageDimensions(cropData);
+    const category = mode === 'outfit' && selectedCategory === 'all' && inspirationSelection
+      ? guessGarmentCategory(dimensions.width, dimensions.height) : selectedCategory;
+    await findSimilarItems(cropData, '', category, mode);
+  } catch (error) {
+    showInspirationError('Bu fotoğraf alanı okunamadı. Daha net bir alan seçip tekrar dene.');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Bu alanı dolabımda ara';
+  }
+}
+
+function getImageDimensions(source) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    image.onerror = () => reject(new Error('Fotoğraf açılamadı.'));
+    image.src = source;
+  });
+}
+
+function showInspirationError(message) {
+  const results = document.getElementById('inspiration-results');
+  results.replaceChildren();
+  const notice = document.createElement('div');
+  notice.className = 'empty-state';
+  notice.textContent = message;
+  results.append(notice);
+  results.classList.remove('hidden');
+  showScreen('inspiration');
+}
+
 async function getImageFeatures(source) {
   const image = new Image();
   image.src = typeof source === 'string' ? source : await readFileAsDataUrl(source);
@@ -1363,130 +1459,190 @@ async function getImageFeatures(source) {
   return { colors, ratio: image.naturalWidth / Math.max(1, image.naturalHeight) };
 }
 
-function compareImageFeatures(first, second) {
-  let overlap = 0;
-  for (let index = 0; index < first.colors.length; index += 1) {
-    overlap += Math.min(first.colors[index], second.colors[index]);
-  }
-  const ratioSimilarity = Math.exp(-Math.abs(Math.log(first.ratio / second.ratio)) * 0.18);
-  return overlap * 0.88 + ratioSimilarity * 0.12;
-}
-
-async function findSimilarItems(file, excludeItemId = '') {
+async function findSimilarItems(file, excludeItemId = '', category = 'all', mode = 'single') {
   const loading = document.getElementById('inspiration-loading');
   const results = document.getElementById('inspiration-results');
   loading.classList.remove('hidden');
-  results.classList.add('hidden');
-  results.replaceChildren();
+  if (!inspirationSearches.length) {
+    results.classList.add('hidden');
+    results.replaceChildren();
+  }
   showScreen('inspiration');
 
   try {
     const reference = await getImageFeatures(file);
-    const ranked = await Promise.all(state.items.map(async (item) => {
-      if (String(item.id) === String(excludeItemId)) return null;
+    const featuresById = new Map();
+    await Promise.all(state.items.map(async (item) => {
+      if (String(item.id) === String(excludeItemId)) return;
       try {
         let features = visualFeatureCache.get(item.id);
         if (!features) {
           features = await getImageFeatures(item.image);
           visualFeatureCache.set(item.id, features);
         }
-        return { item, score: compareImageFeatures(reference, features) };
+        featuresById.set(item.id, features);
       } catch (error) {
         console.warn('Dolap fotoğrafı karşılaştırılamadı.', error);
-        return null;
       }
     }));
-    ranked.sort((a, b) => (b?.score || 0) - (a?.score || 0));
-    const matches = ranked.filter(Boolean);
+    const matches = rankClosetItems(reference, state.items, (item) => featuresById.get(item.id), category, excludeItemId);
     const comparableCount = state.items.filter((item) => String(item.id) !== String(excludeItemId)).length;
-    renderInspirationResults(results, typeof file === 'string' ? file : URL.createObjectURL(file), matches, comparableCount);
+    const modeValue = mode || document.getElementById('inspiration-mode').value;
+    const categoryValue = category === 'all' ? 'all' : category;
+    if (inspirationSearches.at(-1)?.mode !== modeValue) inspirationSearches = [];
+    inspirationSearches.push({ image: file, matches, comparableCount, mode: modeValue, category: categoryValue });
+    renderInspirationResults(results, comparableCount);
   } catch (error) {
     console.error('İlham fotoğrafı okunamadı.', error);
-    results.innerHTML = '<div class="empty-state">Bu fotoğraf açılamadı. Başka bir görsel seç.</div>';
-    results.classList.remove('hidden');
+    showInspirationError('Bu fotoğraf açılamadı. Başka bir görsel seç.');
   } finally {
     loading.classList.add('hidden');
   }
 }
 
-function renderInspirationResults(container, file, matches, comparableCount) {
-  const referenceUrl = typeof file === 'string' ? file : URL.createObjectURL(file);
+function renderInspirationResults(container, comparableCount) {
+  container.replaceChildren();
+  const latest = inspirationSearches.at(-1);
+  const referenceUrl = latest.image;
   const heading = document.createElement('div');
   heading.className = 'inspiration-reference';
-  heading.innerHTML = `<img src="${referenceUrl}" alt="Seçilen ilham fotoğrafı" /><div><span>İLHAM FOTOĞRAFI</span><strong>Dolabına göre öneriler</strong></div>`;
+  const referenceImage = document.createElement('img');
+  referenceImage.src = referenceUrl;
+  referenceImage.alt = 'Aranan kıyafet alanı';
+  const referenceLabel = document.createElement('div');
+  const referenceEyebrow = document.createElement('span');
+  referenceEyebrow.textContent = 'SEÇİLEN ALAN';
+  const referenceTitle = document.createElement('strong');
+  referenceTitle.textContent = `${latest.category === 'all' ? 'Tüm kategoriler' : categoryName(latest.category)} için görsel arama`;
+  referenceLabel.append(referenceEyebrow, referenceTitle);
+  heading.append(referenceImage, referenceLabel);
   container.append(heading);
 
-  if (!matches.length) {
+  if (!comparableCount) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
-    empty.textContent = comparableCount === 0
-      ? 'Dolabında karşılaştırılacak başka parça yok. Birkaç kıyafet daha ekleyip tekrar dene.'
-      : 'Dolap fotoğrafları karşılaştırılamadı. Kıyafetlerini tekrar ekleyip dene.';
+    empty.textContent = 'Dolabında henüz kıyafet yok. Önce dolabına birkaç parça ekle, sonra tekrar ara.';
     container.append(empty);
     appendClosetReturnButton(container);
     container.classList.remove('hidden');
     return;
   }
 
-  const comboCategories = ['top', 'bottom', 'shoe'];
-  const categoryPicks = comboCategories.map((category) => matches.filter(({ item }) => item.category === category).slice(0, 3));
-  const comboSection = document.createElement('section');
-  comboSection.className = 'inspiration-section';
-  comboSection.innerHTML = '<h3>Kombin fikirleri</h3><p>Fotoğrafın renklerine en yakın dolap parçalarıyla.</p>';
-  const combos = [];
-  if (categoryPicks.every((items) => items.length)) {
-    categoryPicks[0].forEach((top) => categoryPicks[1].forEach((bottom) => categoryPicks[2].forEach((shoe) => {
-      combos.push([top, bottom, shoe]);
-    })));
-    combos.sort((a, b) => b.reduce((sum, match) => sum + match.score, 0) - a.reduce((sum, match) => sum + match.score, 0));
-  }
-  if (combos.length) {
-    combos.slice(0, 3).forEach((combo, index) => {
-      const card = document.createElement('article');
-      card.className = 'inspiration-combo-card';
-      card.innerHTML = `<strong>Fikir ${index + 1}</strong><div class="inspiration-combo-items"></div>`;
-      const itemsWrap = card.querySelector('.inspiration-combo-items');
-      combo.forEach(({ item }) => {
-        const piece = document.createElement('div');
-        piece.className = 'inspiration-piece';
+  const allSearches = latest.mode === 'outfit' ? inspirationSearches : [latest];
+  if (latest.mode === 'outfit') renderOutfitMatches(container, allSearches);
+  renderMatchGroups(container, latest.matches);
+  if (latest.mode === 'outfit') renderAlternativeOutfit(container, allSearches);
+  const qualityNote = document.createElement('p');
+  qualityNote.className = 'inspiration-quality-note';
+  qualityNote.textContent = 'Bu sonuçlar cihazında renk ve görsel oranına göre sıralanır; bir yapay zekâ modeli veya doğruluk yüzdesi değildir. Daha iyi sonuç için tek parçayı kırpıp kategorisini seç.';
+  container.append(qualityNote);
+  appendClosetReturnButton(container);
+  container.classList.remove('hidden');
+}
+
+function renderMatchGroups(container, matches) {
+  const groups = [
+    ['strong', 'Güçlü benzerlik'],
+    ['partial', 'Kısmi benzerlik'],
+    ['none', 'Uygun eşleşme bulunamadı']
+  ];
+  groups.forEach(([key, title]) => {
+    const entries = matches.filter((match) => matchGroup(match.score) === key).slice(0, 6);
+    if (!entries.length && key !== 'none') return;
+    if (!entries.length && key === 'none' && matches.some((match) => match.score >= 0.48)) return;
+    const section = document.createElement('section');
+    section.className = `inspiration-section inspiration-group inspiration-group-${key}`;
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    const grid = document.createElement('div');
+    grid.className = 'inspiration-match-grid';
+    section.append(heading);
+    if (!entries.length) {
+      const empty = document.createElement('p');
+      empty.className = 'inspiration-group-empty';
+      empty.textContent = 'Dolabında uygun görsel eşleşmesi bulunamadı.';
+      section.append(empty);
+    } else {
+      entries.forEach(({ item, score }) => {
+        const card = document.createElement('article');
+        card.className = 'inspiration-match-card';
         const image = document.createElement('img');
         image.src = item.image;
         image.alt = item.name;
         const label = document.createElement('span');
         label.textContent = `${categoryName(item.category)} · ${item.name}`;
-        piece.append(image, label);
-        itemsWrap.append(piece);
+        const quality = document.createElement('small');
+        quality.textContent = score >= 0.72 ? 'Renk ve şekil benzerliği yüksek' : score >= 0.48 ? 'Bazı görsel özellikler benziyor' : 'Görsel açıdan yakın değil';
+        card.append(image, label, quality);
+        grid.append(card);
       });
-      comboSection.append(card);
-    });
-  } else {
-    const note = document.createElement('div');
-    note.className = 'empty-state';
-    note.textContent = 'Tam kombin fikri için dolabında üst, alt ve ayakkabı kategorilerinden parça olmalı.';
-    comboSection.append(note);
-  }
-  container.append(comboSection);
+      section.append(grid);
+    }
+    container.append(section);
+  });
+}
 
-  const pieceSection = document.createElement('section');
-  pieceSection.className = 'inspiration-section';
-  pieceSection.innerHTML = '<h3>Benzer parçalar</h3><p>Görsel renkleri en çok benzeyen kıyafetler.</p><div class="inspiration-match-grid"></div>';
-  const grid = pieceSection.querySelector('.inspiration-match-grid');
-  matches.slice(0, 8).forEach(({ item, score }) => {
+function renderOutfitMatches(container, searches) {
+  const section = document.createElement('section');
+  section.className = 'inspiration-section';
+  const heading = document.createElement('h3');
+  heading.textContent = 'Kombindeki parçalar';
+  const note = document.createElement('p');
+  note.textContent = 'Her alan için en iyi dolap eşleşmesini ayrı ayrı kontrol et.';
+  const grid = document.createElement('div');
+  grid.className = 'inspiration-piece-status-grid';
+  searches.forEach((search, index) => {
+    const best = search.matches.find((match) => match.score >= 0.48);
+    const category = search.category === 'all' ? `Parça ${index + 1}` : categoryName(search.category);
     const card = document.createElement('article');
-    card.className = 'inspiration-match-card';
+    card.className = `inspiration-piece-status ${best ? 'is-matched' : 'is-missing'}`;
+    if (best) {
+      const image = document.createElement('img');
+      image.src = best.item.image;
+      image.alt = best.item.name;
+      const text = document.createElement('div');
+      text.innerHTML = `<strong></strong><span></span>`;
+      text.querySelector('strong').textContent = `${category}: ${best.item.name}`;
+      text.querySelector('span').textContent = best.score >= 0.72 ? 'Dolabında güçlü eşleşme var' : 'Dolabında kısmi eşleşme var';
+      card.append(image, text);
+    } else {
+      card.textContent = `${category}: Dolabında uygun eşleşme bulunamadı.`;
+    }
+    grid.append(card);
+  });
+  section.append(heading, note, grid);
+  container.append(section);
+}
+
+function renderAlternativeOutfit(container, searches) {
+  const wanted = ['top', 'bottom', 'shoe'];
+  const selected = wanted.map((category) => {
+    const categorySearch = [...searches].reverse().find((search) => search.category === category);
+    const match = categorySearch?.matches.find((entry) => entry.score >= 0.48);
+    return match?.item || state.items.find((item) => item.category === category) || null;
+  }).filter(Boolean);
+  if (selected.length < 2) return;
+  const section = document.createElement('section');
+  section.className = 'inspiration-section';
+  section.innerHTML = '<h3>Dolabından alternatif kombin</h3><p>Bu karttaki parçaların tamamı senin dolabından seçildi.</p>';
+  const card = document.createElement('article');
+  card.className = 'inspiration-combo-card';
+  const items = document.createElement('div');
+  items.className = 'inspiration-combo-items';
+  selected.forEach((item) => {
+    const piece = document.createElement('div');
+    piece.className = 'inspiration-piece';
     const image = document.createElement('img');
     image.src = item.image;
     image.alt = item.name;
     const label = document.createElement('span');
     label.textContent = `${categoryName(item.category)} · ${item.name}`;
-    const percent = document.createElement('small');
-    percent.textContent = `Görsel benzerlik %${Math.round(score * 100)}`;
-    card.append(image, label, percent);
-    grid.append(card);
+    piece.append(image, label);
+    items.append(piece);
   });
-  container.append(pieceSection);
-  appendClosetReturnButton(container);
-  container.classList.remove('hidden');
+  card.append(items);
+  section.append(card);
+  container.append(section);
 }
 
 function appendClosetReturnButton(container) {

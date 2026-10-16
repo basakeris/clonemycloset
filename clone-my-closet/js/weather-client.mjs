@@ -15,7 +15,7 @@ export function requestCurrentPosition(geolocation) {
     geolocation.getCurrentPosition(
       ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude }),
       reject,
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60 * 1000 }
+      { enableHighAccuracy: false, timeout: 30000, maximumAge: 10 * 60 * 1000 }
     );
   });
 }
