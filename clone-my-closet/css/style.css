@@ -1,25 +1,28 @@
 /* Bu dosya, tüm ekrana ait ortak renk, düzen ve tipografi stillerini tanımlar. */
 :root {
-  --paper: #ffe47a;
-  --paper-strong: #fffaf0;
-  --layer: #dbe8a2;
-  --line: #23231f;
-  --muted: #5e5b4e;
-  --ink: #171715;
-  --button: #171715;
+  --bottom-nav-height: 69px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --bottom-clearance: calc(var(--bottom-nav-height) + var(--safe-bottom) + 24px);
+  --paper: #fbf7f2;
+  --paper-strong: #fffdf9;
+  --layer: #f5e7e9;
+  --line: #e4d9df;
+  --muted: #68586c;
+  --ink: #38243e;
+  --button: #49304f;
   --shadow: rgba(0, 0, 0, 0.08);
-  --pink: #f5a9d0;
-  --mint: #b5cc83;
-  --sky: #b9cff3;
-  --peach: #ffd979;
-  --butter: #fff0c2;
+  --pink: #f3dce3;
+  --mint: #dcece3;
+  --sky: #e1def5;
+  --peach: #f7e1d6;
+  --butter: #f9edcf;
   --coral: #ef9bc6;
-  --lavender: #d8c8ef;
+  --lavender: #e3d8f3;
   --sage: #dbe8a2;
-  --choco: #171715;
+  --choco: #493357;
   --blush: #f8d7e9;
   --cream: #fffaf0;
-  --brown: #171715;
+  --brown: #493357;
   --rose: #e9a4c5;
   --white: #fffdf6;
 }
@@ -31,7 +34,7 @@
 html, body {
   margin: 0;
   min-height: 100%;
-  background: #f7c9df;
+  background: #f2e9e6;
   font-family: "Poppins", "Segoe UI", sans-serif;
   color: var(--ink);
 }
@@ -80,7 +83,7 @@ button {
 }
 
 .screen:not(#screen-home) {
-  background: #fffaf0;
+  background: var(--paper);
   padding-bottom: 34px;
 }
 
@@ -181,3 +184,19 @@ button {
 .hidden {
   display: none !important;
 }
+
+:root { --radius: 18px; }
+.top-bar h2, .closet-title, .home-content h1, .item-detail-card h2,
+.calendar-toolbar h3, .saved-card-header h4 {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  text-transform: none;
+}
+.primary-button, .menu-button, .filter-tab, .choice-item, #start-button {
+  font-family: "Poppins", "Segoe UI", sans-serif;
+  letter-spacing: 0;
+}
+button { -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 3px solid #896b94; outline-offset: 3px; }
+.screen { animation: none; }

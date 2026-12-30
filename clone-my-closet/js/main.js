@@ -7,17 +7,20 @@ import {
   loadCalendarPlans,
   saveCalendarPlans,
   readFileAsDataUrl,
+  resizeStoredPhoto,
+  initStorage, saveChanges,
   normalizeCategory,
   categoryName
-} from './storage.js?v=closet-delete-2';
+} from './storage.js';
 import {
   getVisibleItems,
   getItemById,
   renderGrid,
   choiceMarkup
-} from './closet.js?v=closet-delete-2';
+} from './closet.js?v=editorial-1';
 import { recommendWeatherOutfits } from './weather-outfits.mjs?v=weather-1';
-import { guessGarmentCategory, matchGroup, rankClosetItems, validateImageFile } from './find-it.mjs?v=find-it-1';
+import { createPhotoEditor } from './photo-editor.mjs';
+import { describePixels, guessGarmentCategory, matchGroup, rankClosetItems, validateImageFile } from './find-it.mjs?v=find-it-2';
 import {
   createEmptyOutfit,
   getCategoryItems,
@@ -25,7 +28,6 @@ import {
   saveOutfit
 } from './outfit.js?v=closet-only-1';
 
-const PROFILE_IMAGE_KEY = 'clone-my-closet-profile-image';
 const WEATHER_CITY_KEY = 'clone-my-closet-weather-city';
 const weatherState = { data: null, location: null, fetchedAt: 0, recommendations: [], offset: 0, loading: false };
 const weatherResponseCache = new Map();
@@ -41,6 +43,36 @@ const state = {
 };
 
 let selectedCollageKey = null;
+let detailItemId = null;
+let detailTrigger = null;
+
+function openItemDetail(id) {
+  const item = getItemById(state.items, id);
+  if (!item) return;
+  detailItemId = id;
+  detailTrigger = document.activeElement;
+  const image = document.getElementById('item-detail-image');
+  image.src = item.image;
+  image.alt = item.name;
+  document.getElementById('item-detail-title').textContent = item.name;
+  document.getElementById('item-detail-category').textContent = categoryName(item.category);
+  document.getElementById('item-detail').classList.remove('hidden');
+  document.getElementById('close-item-detail').focus();
+}
+
+function closeItemDetail() {
+  const modal = document.getElementById('item-detail');
+  if (modal.classList.contains('hidden')) return;
+  modal.classList.add('hidden');
+  detailItemId = null;
+  if (detailTrigger?.isConnected) detailTrigger.focus();
+  detailTrigger = null;
+}
+
+function closeMoreMenu() {
+  document.getElementById('nav-more-menu').classList.add('hidden');
+  document.getElementById('nav-more').setAttribute('aria-expanded', 'false');
+}
 
 function showAddToast() {
   const toast = document.getElementById('add-success-toast');
@@ -84,18 +116,24 @@ let cameraFacingMode = 'environment';
 let flashEnabled = false;
 let originalPhoto = '';
 let photoToSave = '';
+let photoEditor = null;
 const visualFeatureCache = new Map();
 let inspirationImageData = '';
 let inspirationSelection = null;
 let inspirationSearches = [];
 
-function init() {
+async function init() {
+  try {
+    await initStorage();
+  } catch (error) {
+    alert(error.message || 'Depolama açılamadı. Eski kayıtların silinmedi.');
+    return;
+  }
   state.items = loadItems();
   state.outfits = loadSavedOutfits();
 
   bindEvents();
   renderCloset();
-  renderProfilePhoto();
   renderSavedOutfits();
   renderCalendar();
   renderCreateScreen();
@@ -110,6 +148,7 @@ function bindEvents() {
       if (button.dataset.target === 'calendar') renderCalendar();
       if (button.dataset.target === 'weather') openWeatherScreen();
       showScreen(button.dataset.target);
+      closeMoreMenu();
     });
   });
 
@@ -124,42 +163,6 @@ function bindEvents() {
       state.filter = tab.dataset.filter;
       document.querySelectorAll('.filter-tab').forEach((item) => item.classList.toggle('active', item === tab));
       renderCloset();
-    });
-  });
-
-  document.getElementById('profile-avatar-button').addEventListener('click', () => {
-    document.getElementById('profile-gallery-input').click();
-  });
-  const photoMenuToggle = document.getElementById('profile-photo-menu-toggle');
-  const photoMenu = document.getElementById('profile-photo-menu');
-  const closePhotoMenu = () => {
-    photoMenu.classList.add('hidden');
-    photoMenuToggle.setAttribute('aria-expanded', 'false');
-  };
-  photoMenuToggle.addEventListener('click', () => {
-    const willOpen = photoMenu.classList.contains('hidden');
-    photoMenu.classList.toggle('hidden', !willOpen);
-    photoMenuToggle.setAttribute('aria-expanded', String(willOpen));
-  });
-  document.getElementById('profile-gallery-button').addEventListener('click', () => {
-    closePhotoMenu();
-    document.getElementById('profile-gallery-input').click();
-  });
-  document.getElementById('profile-camera-button').addEventListener('click', () => {
-    closePhotoMenu();
-    document.getElementById('profile-camera-input').click();
-  });
-  document.addEventListener('click', (event) => {
-    if (!event.target.closest('.profile-photo-actions')) closePhotoMenu();
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closePhotoMenu();
-  });
-  ['profile-gallery-input', 'profile-camera-input'].forEach((id) => {
-    document.getElementById(id).addEventListener('change', async (event) => {
-      const [file] = event.target.files;
-      event.target.value = '';
-      if (file) await updateProfilePhoto(file);
     });
   });
 
@@ -180,9 +183,26 @@ function bindEvents() {
   });
 
   document.getElementById('closet-grid').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-delete-closet-item]');
+    const button = event.target.closest('[data-item-id]');
     if (!button) return;
-    deleteClosetItem(button.dataset.deleteClosetItem);
+    openItemDetail(button.dataset.itemId);
+  });
+  document.getElementById('close-item-detail').addEventListener('click', closeItemDetail);
+  document.getElementById('item-detail').addEventListener('click', event => {
+    if (event.target.id === 'item-detail') closeItemDetail();
+  });
+  document.getElementById('delete-item-detail').addEventListener('click', () => {
+    if (detailItemId) deleteClosetItem(detailItemId);
+    closeItemDetail();
+  });
+  document.getElementById('nav-more').addEventListener('click', () => {
+    const menu = document.getElementById('nav-more-menu');
+    const opening = menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', !opening);
+    document.getElementById('nav-more').setAttribute('aria-expanded', String(opening));
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { closeItemDetail(); closeMoreMenu(); }
   });
 
   document.getElementById('calendar-previous').addEventListener('click', () => {
@@ -257,12 +277,20 @@ function bindEvents() {
   document.getElementById('native-camera-button').addEventListener('click', () => {
     document.getElementById('item-image-camera').click();
   });
-  document.getElementById('retake-photo-button').addEventListener('click', openCamera);
   document.getElementById('continue-photo-button').addEventListener('click', () => {
-    if (!originalPhoto) return;
-    photoToSave = originalPhoto;
+    if (!photoEditor) return;
+    photoToSave = photoEditor.exportImage();
     showScreen('category');
   });
+  const selectPhotoMode = mode => {
+    if (!photoEditor) return;
+    if (mode === 'cutout' || mode === 'original') photoEditor.reset(mode);
+    document.querySelectorAll('[data-photo-mode]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.photoMode === mode)));
+  };
+  ['cutout', 'original'].forEach(mode =>
+    document.getElementById(mode === 'cutout' || mode === 'original' ? 'use-' + mode : 'brush-' + mode)
+      .addEventListener('click', () => selectPhotoMode(mode)));
   document.querySelectorAll('[data-add-category]').forEach((button) => {
     button.addEventListener('click', () => saveNewGarment(button.dataset.addCategory));
   });
@@ -437,12 +465,12 @@ function showCameraError(text) {
 
 async function processPhoto(source) {
   stopCamera();
-  const originalPreview = document.getElementById('original-preview');
+  const previewCanvas = document.getElementById('photo-edit-canvas');
   const overlay = document.getElementById('processing-overlay');
   const errorMessage = document.getElementById('processing-error');
   originalPhoto = '';
   photoToSave = '';
-  originalPreview.removeAttribute('src');
+  photoEditor = null;
   errorMessage.classList.add('hidden');
   overlay.classList.remove('hidden');
 
@@ -463,9 +491,13 @@ async function processPhoto(source) {
     if (transparentPng.type !== 'image/png') {
       throw new Error('Arka plan servisi PNG görsel döndürmedi.');
     }
-    originalPhoto = await readFileAsDataUrl(transparentPng);
+    originalPhoto = await resizeStoredPhoto(await readFileAsDataUrl(transparentPng));
     photoToSave = originalPhoto;
-    originalPreview.src = originalPhoto;
+    const sourceUrl = await readFileAsDataUrl(source);
+    photoEditor = await createPhotoEditor(previewCanvas, sourceUrl, originalPhoto);
+    document.getElementById('mask-warning').classList.toggle('hidden', response.headers.get('X-Mask-Warning') !== '1');
+    document.querySelectorAll('[data-photo-mode]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.photoMode === 'cutout')));
   } catch (error) {
     console.error('Fotoğraf okunamadı.', error);
     errorMessage.textContent = window.location.protocol === 'file:'
@@ -483,7 +515,7 @@ async function processPhoto(source) {
   if (originalPhoto) showScreen('preview');
 }
 
-function saveNewGarment(category) {
+async function saveNewGarment(category) {
   if (!photoToSave) return;
   const nextItem = {
     id: `${category}-${Date.now()}`,
@@ -493,8 +525,14 @@ function saveNewGarment(category) {
     createdAt: Date.now()
   };
 
-  state.items = [nextItem, ...state.items];
-  saveItems(state.items);
+  const updatedItems = [nextItem, ...state.items];
+  try {
+    await saveItems(updatedItems);
+  } catch (error) {
+    alert(error.message);
+    return;
+  }
+  state.items = updatedItems;
   renderCloset();
   renderCreateScreen();
   originalPhoto = '';
@@ -535,6 +573,15 @@ function showScreen(screenName) {
   });
 
   state.screen = screenName;
+  document.getElementById('bottom-nav').classList.toggle('hidden', screenName === 'home' || screenName === 'camera');
+  document.querySelectorAll('[data-nav]').forEach(button => {
+    const active = button.dataset.nav === screenName;
+    button.classList.toggle('is-active', active);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+  closeMoreMenu();
+  window.scrollTo(0, 0);
 }
 
 function renderCloset() {
@@ -545,14 +592,26 @@ function renderCloset() {
   container.classList.toggle('hidden', visible.length === 0);
 }
 
-function deleteClosetItem(itemId) {
+async function deleteClosetItem(itemId) {
   const item = getItemById(state.items, itemId);
   if (!item) return;
   if (!window.confirm(`“${item.name}” kıyafetini dolabından silmek istiyor musun? Kaydedilmiş kombinlerdeki görünümü korunur.`)) return;
 
-  preserveSavedOutfitItem(item);
-  state.items = state.items.filter((entry) => entry.id !== itemId);
-  saveItems(state.items);
+  const remaining = state.items.filter((entry) => entry.id !== itemId);
+  try {
+    const outfits = loadSavedOutfits().map(entry => {
+      const snapshots = { ...entry.itemSnapshots };
+      Object.entries(entry.outfit || {}).forEach(([key, id]) => {
+        if (id === item.id && !snapshots[key]) snapshots[key] = { ...item };
+      });
+      return { ...entry, itemSnapshots: snapshots };
+    });
+    await saveChanges({ items: remaining, outfits });
+  } catch (error) {
+    alert(error.message);
+    return;
+  }
+  state.items = remaining;
   Object.keys(state.outfit).forEach((key) => {
     if (state.outfit[key] === itemId) {
       state.outfit[key] = '';
@@ -567,53 +626,6 @@ function deleteClosetItem(itemId) {
   renderCalendar();
   if (weatherState.data) refreshWeatherRecommendations(weatherState.data);
 }
-
-function preserveSavedOutfitItem(item) {
-  const outfits = loadSavedOutfits();
-  let changed = false;
-  outfits.forEach((entry) => {
-    Object.entries(entry.outfit || {}).forEach(([key, itemId]) => {
-      if (itemId !== item.id || entry.itemSnapshots?.[key]) return;
-      entry.itemSnapshots ||= {};
-      entry.itemSnapshots[key] = JSON.parse(JSON.stringify(item));
-      changed = true;
-    });
-  });
-  if (changed) saveSavedOutfits(outfits);
-}
-
-function renderProfilePhoto() {
-  const photo = localStorage.getItem(PROFILE_IMAGE_KEY);
-  const image = document.getElementById('profile-avatar-image');
-  const placeholder = document.getElementById('profile-avatar-placeholder');
-  image.classList.toggle('hidden', !photo);
-  placeholder.classList.toggle('hidden', Boolean(photo));
-  if (photo) image.src = photo;
-}
-
-async function updateProfilePhoto(file) {
-  if (!file.type.startsWith('image/')) return;
-  try {
-    const source = await readFileAsDataUrl(file);
-    const image = new Image();
-    image.src = source;
-    await image.decode();
-    const maxSide = 640;
-    const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('Fotoğraf düzenlenemedi.');
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    localStorage.setItem(PROFILE_IMAGE_KEY, canvas.toDataURL('image/jpeg', 0.84));
-    renderProfilePhoto();
-  } catch (error) {
-    console.error('Profil fotoğrafı kaydedilemedi.', error);
-    alert('Fotoğraf kaydedilemedi. Daha küçük bir fotoğraf seçip tekrar dene.');
-  }
-}
-
 
 function openWeatherScreen() {
   if (weatherState.data && Date.now() - weatherState.fetchedAt < 10 * 60 * 1000) {
@@ -635,6 +647,14 @@ function setWeatherStatus(message, isError = false) {
   status.textContent = message;
   status.classList.toggle('is-error', isError);
 }
+
+// Surface storage failures from secondary actions such as renaming and planning.
+window.addEventListener('error', (event) => {
+  if (event.error?.name === 'StorageWriteError') {
+    alert(event.error.message);
+    event.preventDefault();
+  }
+});
 
 function showWeatherServerLink(message) {
   const status = document.getElementById('weather-status');
@@ -870,17 +890,21 @@ function renderCurrentOutfitPreview() {
   }
 }
 
-function saveCurrentOutfit() {
+async function saveCurrentOutfit() {
   if (!state.outfit.top || !state.outfit.bottom || !state.outfit.shoe) {
     alert('Kaydetmek için en az üst, alt ve ayakkabı seçmelisiniz.');
     return;
   }
 
   const layout = getCurrentCollageLayout();
-  const saved = saveOutfit(state.outfit, state.items, layout);
-  saved.layout = layout;
-  state.outfits = [saved, ...loadSavedOutfits().filter((item) => item.id !== saved.id)];
-  saveSavedOutfits(state.outfits);
+  let saved;
+  try {
+    saved = await saveOutfit(state.outfit, state.items, layout);
+  } catch (error) {
+    alert(error.message);
+    return;
+  }
+  state.outfits = loadSavedOutfits();
   state.outfit = createEmptyOutfit();
   state.outfitLayout = {};
   selectedCollageKey = null;
@@ -1064,11 +1088,12 @@ function renderSavedOutfits() {
   });
 
   container.querySelectorAll('[data-delete-id]').forEach((button) => {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
       const deletedId = button.dataset.deleteId;
       const filtered = loadSavedOutfits().filter((item) => String(item.id) !== deletedId);
-      saveSavedOutfits(filtered);
-      saveCalendarPlans(loadCalendarPlans().filter((plan) => String(plan.outfitId) !== deletedId));
+      try {
+        await saveChanges({ outfits: filtered, calendar: loadCalendarPlans().filter((plan) => String(plan.outfitId) !== deletedId) });
+      } catch (error) { alert(error.message); return; }
       renderSavedOutfits();
       renderCalendar();
     });
@@ -1130,7 +1155,7 @@ function renderSavedOutfits() {
       input.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') restore();
       });
-      form.addEventListener('submit', (event) => {
+      form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const trimmed = input.value.trim();
         if (!trimmed) {
@@ -1138,8 +1163,8 @@ function renderSavedOutfits() {
           input.reportValidity();
           return;
         }
-        target.title = trimmed;
-        saveSavedOutfits(outfitsList);
+        const updated = outfitsList.map(entry => entry === target ? { ...entry, title: trimmed } : entry);
+        try { await saveSavedOutfits(updated); } catch (error) { alert(error.message); return; }
         renderSavedOutfits();
       });
     });
@@ -1254,11 +1279,11 @@ function renderCalendar() {
   empty.classList.toggle('hidden', monthPlanCount > 0);
 }
 
-function handleCalendarGridClick(event) {
+async function handleCalendarGridClick(event) {
   const removeButton = event.target.closest('[data-calendar-remove-date]');
   if (removeButton) {
     const plans = loadCalendarPlans().filter((plan) => !(plan.date === removeButton.dataset.calendarRemoveDate && String(plan.outfitId) === removeButton.dataset.calendarRemoveOutfit));
-    saveCalendarPlans(plans);
+    try { await saveCalendarPlans(plans); } catch (error) { alert(error.message); return; }
     renderCalendar();
     return;
   }
@@ -1270,10 +1295,10 @@ function handleCalendarGridClick(event) {
   document.getElementById('calendar-outfit-select').focus();
 }
 
-function scheduleOutfitOnDate(date, outfitId) {
+async function scheduleOutfitOnDate(date, outfitId) {
   const plans = loadCalendarPlans().filter((plan) => !(plan.date === date && String(plan.outfitId) === String(outfitId)));
   plans.push({ id: `${date}-${outfitId}`, date, outfitId: String(outfitId) });
-  saveCalendarPlans(plans);
+  try { await saveCalendarPlans(plans); } catch (error) { alert(error.message); return; }
   renderCalendar();
   showScreen('calendar');
 }
@@ -1413,50 +1438,19 @@ async function getImageFeatures(source) {
   image.src = typeof source === 'string' ? source : await readFileAsDataUrl(source);
   await image.decode();
 
-  const size = 32;
+  const size = 96;
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  const scale = size / Math.max(image.naturalWidth, image.naturalHeight);
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('Fotoğraf okunamadı.');
-  context.drawImage(image, 0, 0, size, size);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-  const pixels = context.getImageData(0, 0, size, size).data;
-  const colors = new Float32Array(18);
-  let included = 0;
-  for (let index = 0; index < pixels.length; index += 4) {
-    const red = pixels[index] / 255;
-    const green = pixels[index + 1] / 255;
-    const blue = pixels[index + 2] / 255;
-    const max = Math.max(red, green, blue);
-    const min = Math.min(red, green, blue);
-    const delta = max - min;
-    const saturation = max === 0 ? 0 : delta / max;
-    // Beyaz arka planı azaltıp kumaş renklerini öne çıkar.
-    if (max > 0.88 && saturation < 0.12) continue;
-    let hue = 0;
-    if (delta) {
-      if (max === red) hue = ((green - blue) / delta) % 6;
-      else if (max === green) hue = (blue - red) / delta + 2;
-      else hue = (red - green) / delta + 4;
-      hue = (hue * 60 + 360) % 360;
-    }
-    const hueBin = Math.min(11, Math.floor(hue / 30));
-    colors[hueBin] += Math.max(0.18, saturation);
-    const toneBin = Math.min(5, Math.floor(max * 6));
-    colors[12 + toneBin] += 0.45;
-    included += 1;
-  }
-  if (!included) {
-    for (let index = 0; index < pixels.length; index += 4) {
-      const brightness = (pixels[index] + pixels[index + 1] + pixels[index + 2]) / (3 * 255);
-      colors[12 + Math.min(5, Math.floor(brightness * 6))] += 1;
-      included += 1;
-    }
-  }
-  const total = colors.reduce((sum, value) => sum + value, 0) || 1;
-  for (let index = 0; index < colors.length; index += 1) colors[index] /= total;
-  return { colors, ratio: image.naturalWidth / Math.max(1, image.naturalHeight) };
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  const features = describePixels(pixels, canvas.width, canvas.height);
+  if (!features) throw new Error('Fotoğrafta karşılaştırılabilir alan bulunamadı.');
+  return features;
 }
 
 async function findSimilarItems(file, excludeItemId = '', category = 'all', mode = 'single') {
@@ -1572,7 +1566,7 @@ function renderMatchGroups(container, matches) {
         const label = document.createElement('span');
         label.textContent = `${categoryName(item.category)} · ${item.name}`;
         const quality = document.createElement('small');
-        quality.textContent = score >= 0.72 ? 'Renk ve şekil benzerliği yüksek' : score >= 0.48 ? 'Bazı görsel özellikler benziyor' : 'Görsel açıdan yakın değil';
+        quality.textContent = score >= 0.72 ? 'Renk dağılımı ve görsel oranı yakın' : score >= 0.48 ? 'Bazı renk veya oran özellikleri benziyor' : 'Renk ve oran açısından yakın değil';
         card.append(image, label, quality);
         grid.append(card);
       });

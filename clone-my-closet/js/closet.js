@@ -11,11 +11,15 @@ export function getItemById(items, id) {
 }
 
 export function itemCardMarkup(item) {
+  const escape = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
   return `
-    <article class="item-card" data-item-id="${item.id}">
-      <img class="item-image" src="${item.image}" alt="${item.name}" />
-      <div class="item-name">${item.name}</div>
-      <button class="closet-item-delete" type="button" data-delete-closet-item="${item.id}" aria-label="${item.name} kıyafetini dolaptan sil" title="Dolaptan sil">×</button>
+    <article class="item-card">
+      <button type="button" class="item-open" data-item-id="${escape(item.id)}" aria-label="${escape(item.name)} detayını aç">
+        <img class="item-image" src="${escape(item.image)}" alt="" />
+        <span class="item-name">${escape(item.name)}</span>
+      </button>
     </article>
   `;
 }

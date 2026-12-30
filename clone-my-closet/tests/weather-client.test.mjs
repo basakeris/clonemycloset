@@ -20,11 +20,12 @@ test('konum APIsi yoksa fallback için anlaşılır unsupported hatası verir', 
 });
 
 
-test('konum izni reddedilse de şehir arama alanı ekranda kullanılabilir kalır', async () => {
+test('şehir girişi konum izni gerektirmeden hava durumu aramasını başlatır', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const main = await readFile(new URL('../js/main.js', import.meta.url), 'utf8');
   assert.match(html, /id="weather-city-form"/);
   assert.match(html, /id="weather-city-input"/);
-  assert.match(main, /Konum izni verilmedi\. Şehir arayarak hava durumunu görebilirsin\./);
+  assert.match(main, /addEventListener\('submit', searchWeatherCities\)/);
+  assert.match(main, /await searchWeatherCityByName\(city\)/);
   assert.match(main, /api\/weather\/locations/);
 });

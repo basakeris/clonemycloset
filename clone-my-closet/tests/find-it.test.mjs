@@ -1,11 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareVisualFeatures, matchGroup, rankClosetItems, validateImageFile } from '../js/find-it.mjs';
+import { compareVisualFeatures, describePixels, matchGroup, rankClosetItems, validateImageFile } from '../js/find-it.mjs';
 
 const feature = (colors, ratio = 1) => ({ colors, ratio });
 const red = feature([1, 0, 0], 1);
 const nearRed = feature([0.85, 0.15, 0], 1.05);
 const blue = feature([0, 0, 1], 1);
+
+test('transparent pixels and a flat white border do not distort garment color', () => {
+  const pixels = new Uint8ClampedArray(5 * 5 * 4).fill(255);
+  for (let y = 1; y < 4; y++) for (let x = 1; x < 4; x++) {
+    pixels.set([20, 20, 20, 255], (y * 5 + x) * 4);
+  }
+  const result = describePixels(pixels, 5, 5);
+  assert.equal(result.kind, 'neutral');
+  assert.equal(result.colors[12], 1);
+  const transparent = new Uint8ClampedArray(16);
+  assert.equal(describePixels(transparent, 2, 2), null);
+});
+
+test('neutral garments are distinguished from colored garments', () => {
+  const black = describePixels(new Uint8ClampedArray([0, 0, 0, 255]), 1, 1);
+  const red = describePixels(new Uint8ClampedArray([255, 0, 0, 255]), 1, 1);
+  assert.equal(black.kind, 'neutral');
+  assert.equal(red.kind, 'color');
+  assert.equal(compareVisualFeatures(black, red), 0);
+});
 
 test('single garment ranks visually similar closet items ahead of different colors', () => {
   const results = rankClosetItems(red, [

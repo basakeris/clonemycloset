@@ -1,0 +1,71 @@
+{
+  "u2net": {
+    "load_seconds": 0.731,
+    "samples": [
+      {
+        "sample": "cream",
+        "seconds": 0.361,
+        "iou": 0.999,
+        "garment_retained": 1.0
+      },
+      {
+        "sample": "printed",
+        "seconds": 0.333,
+        "iou": 0.993,
+        "garment_retained": 1.0
+      },
+      {
+        "sample": "dark",
+        "seconds": 0.317,
+        "iou": 0.999,
+        "garment_retained": 1.0
+      }
+    ]
+  },
+  "isnet-general-use": {
+    "load_seconds": 0.564,
+    "samples": [
+      {
+        "sample": "cream",
+        "seconds": 0.929,
+        "iou": 1.0,
+        "garment_retained": 1.0
+      },
+      {
+        "sample": "printed",
+        "seconds": 0.891,
+        "iou": 1.0,
+        "garment_retained": 1.0
+      },
+      {
+        "sample": "dark",
+        "seconds": 0.858,
+        "iou": 1.0,
+        "garment_retained": 1.0
+      }
+    ]
+  },
+  "birefnet-general-lite": {
+    "load_seconds": 4.286,
+    "samples": [
+      {
+        "sample": "cream",
+        "seconds": 10.1,
+        "iou": 0.999,
+        "garment_retained": 1.0
+      },
+      {
+        "sample": "printed",
+        "seconds": 18.834,
+        "iou": 0.999,
+        "garment_retained": 1.0
+      },
+      {
+        "sample": "dark",
+        "seconds": 6.91,
+        "iou": 1.0,
+        "garment_retained": 1.0
+      }
+    ]
+  }
+}

@@ -10,7 +10,7 @@
     radial-gradient(ellipse at 9% 17%, rgba(245, 169, 208, 0.78) 0, rgba(245, 169, 208, 0) 39%),
     radial-gradient(ellipse at 94% 36%, rgba(185, 207, 243, 0.88) 0, rgba(185, 207, 243, 0) 38%),
     radial-gradient(ellipse at 47% 106%, rgba(181, 204, 131, 0.76) 0, rgba(181, 204, 131, 0) 45%),
-    linear-gradient(145deg, #fffaf0 4%, #fff0c2 58%, #ffe47a 100%);
+    linear-gradient(145deg, #fff9f0 4%, #f5e3f0 58%, #e5daf4 100%);
 }
 
 .home-content {
@@ -27,7 +27,7 @@
   font-size: 0.72rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: #777773;
+  color: var(--muted);
   font-weight: 700;
 }
 
@@ -57,9 +57,9 @@
 #start-button {
   width: min(70%, 300px);
   min-height: 62px;
-  background: #171715;
+  background: var(--button);
   color: #ffffff;
-  border: 1px solid #171715;
+  border: 1px solid var(--button);
   border-radius: 16px;
   font-family: "Bebas Neue", "Arial Black", sans-serif;
   font-size: clamp(1.8rem, 4vw, 2.8rem);
@@ -76,6 +76,30 @@
 #start-button:hover {
   transform: translateY(-2px);
   box-shadow: 0 16px 30px rgba(0, 0, 0, 0.2);
+}
+
+#screen-home {
+  background: radial-gradient(ellipse at 90% 15%, #f1d9e1, transparent 44%),
+    linear-gradient(155deg, #fffdf8, #f8eceb);
+  padding-top: clamp(80px, 20vh, 180px);
+}
+.home-content h1 {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(3rem, 11vw, 4.8rem);
+  font-weight: 600;
+  line-height: .95;
+  letter-spacing: -.055em;
+  text-transform: none;
+  color: var(--ink);
+  text-shadow: none;
+  transform: none;
+}
+#start-button {
+  font-family: "Poppins", "Segoe UI", sans-serif;
+  font-size: 1rem;
+  letter-spacing: 0;
+  border-radius: var(--radius);
+  min-height: 52px;
 }
 
 .menu-grid {

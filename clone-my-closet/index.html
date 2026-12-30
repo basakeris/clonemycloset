@@ -3,14 +3,14 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>CLONE MY CLOSET</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./css/style.css" />
-    <link rel="stylesheet" href="./css/home.css?v=home-theme-1" />
-    <link rel="stylesheet" href="./css/pages.css?v=saved-grid-1" />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/style.css?v=bottom-clearance-1" />
+    <link rel="stylesheet" href="./css/home.css?v=pastel-2" />
+    <link rel="stylesheet" href="./css/pages.css?v=bottom-clearance-1" />
   </head>
   <body>
     <div class="phone-frame">
@@ -27,35 +27,7 @@
         </section>
 
         <section id="screen-closet" class="screen hidden closet-home-screen">
-          <header class="closet-profile">
-            <div class="closet-profile-main">
-              <button id="profile-avatar-button" class="closet-avatar" type="button" aria-label="Profil fotoğrafını galeriden değiştir">
-                <span id="profile-avatar-placeholder" aria-hidden="true">C</span>
-                <img id="profile-avatar-image" class="hidden" alt="Profil fotoğrafı" />
-              </button>
-              <div class="profile-photo-actions">
-                <button id="profile-photo-menu-toggle" class="profile-photo-menu-toggle" type="button" aria-label="Profil fotoğrafı seçenekleri" aria-haspopup="menu" aria-expanded="false">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-                </button>
-                <div id="profile-photo-menu" class="profile-photo-menu hidden" role="menu">
-                  <button id="profile-gallery-button" type="button" role="menuitem">Galeriden seç</button>
-                  <button id="profile-camera-button" type="button" role="menuitem">Kameradan çek</button>
-                </div>
-              </div>
-              <input id="profile-gallery-input" class="file-input-hidden" type="file" accept="image/*" />
-              <input id="profile-camera-input" class="file-input-hidden" type="file" accept="image/*" capture="environment" />
-            </div>
-          </header>
-          <h2 class="closet-title">My Closet</h2>
-          <div class="closet-actions" aria-label="Hızlı işlemler">
-            <button class="menu-button" data-target="create">Kombin Oluştur</button>
-            <button class="menu-button" data-target="closet">Dolabım</button>
-            <button class="menu-button" data-target="add">Kıyafet Ekle</button>
-            <button class="menu-button" data-target="saved">Kaydedilen Kombinler</button>
-            <button class="menu-button" data-target="calendar">Takvim</button>
-            <button class="menu-button" data-target="weather">Bugün Ne Giysem?</button>
-            <button class="menu-button" data-target="inspiration">Find It in My Closet</button>
-          </div>
+          <h2 class="closet-title">Dolabım</h2>
           <div class="filter-tabs" aria-label="Kıyafet filtreleri">
             <button class="filter-tab active" data-filter="all">Hepsi</button>
             <button class="filter-tab" data-filter="top">Üst</button>
@@ -63,7 +35,10 @@
             <button class="filter-tab" data-filter="shoe">Ayakkabı</button>
             <button class="filter-tab" data-filter="accessory">Aksesuar</button>
           </div>
-          <div id="closet-empty" class="empty-state hidden">Dolabın boş, kıyafet ekle</div>
+          <div id="closet-empty" class="empty-state hidden">
+            <p>Dolabında bu kategoride henüz kıyafet yok.</p>
+            <button type="button" class="secondary-button" data-target="add">Kıyafet ekle</button>
+          </div>
           <div id="closet-grid" class="card-grid"></div>
         </section>
 
@@ -160,13 +135,17 @@
           </header>
           <div class="photo-comparison">
             <figure class="photo-preview-card">
-              <figcaption>Arka planı kaldırılmış önizleme</figcaption>
-              <img id="original-preview" alt="Arka planı şeffaflaştırılmış kıyafet fotoğrafı" />
+              <figcaption>Fotoğraf önizlemesi</figcaption>
+              <canvas id="photo-edit-canvas" aria-label="Fotoğraf önizlemesi ve düzeltme alanı"></canvas>
             </figure>
+          </div>
+          <p id="mask-warning" class="processing-error hidden" role="alert">Kıyafetin büyük bir bölümü silinmiş olabilir. Orijinal fotoğrafı kullanmayı deneyebilirsin.</p>
+          <div class="preview-actions" role="group" aria-label="Fotoğraf seçeneği">
+            <button type="button" id="use-cutout" data-photo-mode="cutout" class="secondary-button">Arka planı silinmiş</button>
+            <button type="button" id="use-original" data-photo-mode="original" class="secondary-button">Orijinal fotoğrafı kullan</button>
           </div>
           <div class="preview-actions">
             <button id="continue-photo-button" type="button" class="primary-button">Devam Et</button>
-            <button id="retake-photo-button" type="button" class="secondary-button">Tekrar Çek</button>
           </div>
         </section>
 
@@ -227,7 +206,7 @@
         <section id="screen-saved" class="screen hidden">
           <header class="top-bar">
             <button class="back-button" data-back="closet" aria-label="Dolabıma dön">←</button>
-            <h2>My Outfits</h2>
+            <h2>Kombinlerim</h2>
           </header>
           <div id="saved-outfits" class="saved-outfits"></div>
         </section>
@@ -315,6 +294,27 @@
       </div>
     </div>
 
-    <script type="module" src="./js/main.js?v=saved-grid-1"></script>
+    <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Ana gezinme">
+      <button type="button" data-target="closet" data-nav="closet"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v15H4z M12 5v15 M9 11v3 M15 11v3"/></svg>Dolabım</button>
+      <button type="button" data-target="create" data-nav="create"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 7a3 3 0 1 1 5 2c-1 1-2 1-2 3L3 17v2h18v-2l-9-5"/></svg>Kombin</button>
+      <button type="button" class="nav-add" data-target="add" data-nav="add" aria-label="Kıyafet ekle">+</button>
+      <button type="button" data-target="inspiration" data-nav="inspiration"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15 15 5 5"/></svg>Ara</button>
+      <button type="button" id="nav-more" aria-expanded="false" aria-controls="nav-more-menu"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>Diğer</button>
+      <div id="nav-more-menu" class="nav-more-menu hidden">
+        <button type="button" data-target="saved">Kaydedilen kombinler</button>
+        <button type="button" data-target="calendar">Takvim</button>
+        <button type="button" data-target="weather">Bugün ne giysem?</button>
+      </div>
+    </nav>
+    <div id="item-detail" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="item-detail-title">
+      <div class="modal-card item-detail-card">
+        <button type="button" id="close-item-detail" class="close-button" aria-label="Detayı kapat">×</button>
+        <img id="item-detail-image" alt="" />
+        <h2 id="item-detail-title"></h2>
+        <p id="item-detail-category"></p>
+        <button type="button" id="delete-item-detail" class="secondary-button">Dolaptan sil</button>
+      </div>
+    </div>
+    <script type="module" src="./js/main.js?v=indexeddb-1"></script>
   </body>
 </html>

@@ -1,4 +1,4 @@
-/* Bu dosya, uygulama verilerini localStorage içinde saklar ve örnek kıyafetleri hazırlar. */
+/* Dolap verileri IndexedDB'de, görseller Blob olarak saklanır. */
 const STORAGE_KEYS = Object.freeze({
   items: 'clone-my-closet-items',
   outfits: 'clone-my-closet-outfits',
@@ -12,25 +12,24 @@ const categoryLabels = Object.freeze({
   accessory: 'Aksesuar'
 });
 
+export { svgEnvelope };
 function svgEnvelope(label, category, light) {
-  const bg = light ? '#f3f3f3' : '#111111';
-  const fg = light ? '#111111' : '#f9f9f9';
-  const categoryText = categoryLabels[category] || 'Kıyafet';
-  const bodyShape = category === 'top'
-    ? '<path d="M50 45 L42 55 L42 110 L58 110 L58 55 Z M83 45 L75 55 L75 110 L91 110 L91 55 Z M36 60 L64 90 L64 110 L36 110 Z M64 90 L94 60 L94 110 L64 110 Z" fill="'+fg+'" opacity="0.9"/>'
-    : category === 'bottom'
-      ? '<path d="M42 40 L58 40 L62 110 L38 110 Z M77 40 L93 40 L88 110 L62 110 Z M38 110 L62 110 L66 132 L34 132 Z M62 110 L88 110 L94 132 L66 132 Z" fill="'+fg+'" opacity="0.9"/>'
-      : category === 'shoe'
-        ? '<rect x="28" y="60" width="48" height="24" rx="8" fill="'+fg+'" opacity="0.9"/><rect x="69" y="60" width="35" height="24" rx="8" fill="'+fg+'" opacity="0.9"/><rect x="40" y="78" width="54" height="12" rx="6" fill="'+fg+'" opacity="0.9"/>'
-        : '<circle cx="56" cy="52" r="18" fill="'+fg+'" opacity="0.9"/><path d="M40 70 L68 70 L78 102 L30 102 Z" fill="'+fg+'" opacity="0.9"/>';
+  const bg = '#fffaf5';
+  const fg = light ? '#b28d9c' : '#68516f';
+  const shapes = {
+    top: '<path d="M46 42 Q60 51 74 42 L92 49 106 72 88 81 81 68 82 112 Q60 117 38 112 L39 68 32 81 14 72 28 49 Z"/><path d="M46 42 Q60 67 74 42" fill="none" stroke="#fffaf5" stroke-width="3"/>',
+    bottom: '<path d="M39 32 H81 L87 119 65 119 60 66 55 119 33 119 Z"/><path d="M39 40 H81 M60 40 V58" fill="none" stroke="#fffaf5" stroke-width="2"/>',
+    shoe: '<path d="M20 81 L34 58 49 65 62 77 96 85 Q106 88 106 100 H17 Q13 91 20 81 Z"/><path d="M17 99 H106 M45 70 L39 79 M52 75 L46 84 M59 80 L53 89" fill="none" stroke="#fffaf5" stroke-width="3"/>',
+    accessory: label === 'Kemer'
+      ? '<path d="M15 65 Q60 45 105 65 V81 Q60 61 15 81 Z"/><rect x="48" y="54" width="24" height="23" rx="4" fill="none" stroke="#fffaf5" stroke-width="4"/>'
+      : '<path d="M32 62 H88 L96 111 Q60 120 24 111 Z"/><path d="M43 66 V51 Q60 25 77 51 V66" fill="none" stroke="currentColor" stroke-width="6"/>'
+  };
+  const bodyShape = shapes[category] || shapes.accessory;
 
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
       <rect width="120" height="140" rx="18" fill="${bg}"/>
-      <rect x="12" y="12" width="96" height="116" rx="14" fill="${bg}" stroke="${fg}" opacity="0.14"/>
-      <g transform="translate(0 2)">${bodyShape}</g>
-      <text x="60" y="128" text-anchor="middle" fill="${fg}" font-size="12" font-family="Arial, sans-serif" letter-spacing="2">${label}</text>
-      <text x="60" y="22" text-anchor="middle" fill="${fg}" font-size="7" font-family="Arial, sans-serif" letter-spacing="3">${categoryText}</text>
+      <g fill="${fg}" color="${fg}" stroke-linejoin="round">${bodyShape}</g>
     </svg>
   `)}`;
 }
@@ -60,57 +59,176 @@ export function categoryName(category) {
   return categoryLabels[category] || 'Kıyafet';
 }
 
-export function loadItems() {
-  const raw = localStorage.getItem(STORAGE_KEYS.items);
-  if (!raw) {
-    localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(defaultItems));
-    return [...defaultItems];
-  }
+const PROFILE_KEY = 'clone-my-closet-profile-image';
+let database;
+let current = { items: [], outfits: [], calendar: [], profile: '' };
+let writes = Promise.resolve();
+const urls = new Map();
+const sourceBlobs = new Map();
 
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [...defaultItems];
-  } catch (error) {
-    console.warn('Kıyafet verisi okunamadı, varsayılan veriler yüklendi.', error);
-    return [...defaultItems];
+function storageError(cause) {
+  const error = new Error('Kayıt yapılamadı. Tarayıcı depolama alanını ve izinlerini kontrol et.', { cause });
+  error.name = 'StorageWriteError';
+  return error;
+}
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('clone-my-closet', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('state');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(storageError(request.error));
+    request.onblocked = () => reject(storageError());
+  });
+}
+
+function readDatabase() {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('state', 'readonly');
+    const request = tx.objectStore('state').get('closet');
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = () => reject(storageError(tx.error));
+    tx.onerror = () => {};
+  });
+}
+
+function writeDatabase(value, verified = true) {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('state', 'readwrite');
+    tx.objectStore('state').put(value, 'closet');
+    tx.objectStore('state').put(verified, 'migration-verified');
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(storageError(tx.error));
+    tx.onerror = () => {};
+  });
+}
+
+function migrationVerified() {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('state', 'readonly');
+    const request = tx.objectStore('state').get('migration-verified');
+    tx.oncomplete = () => resolve(request.result === true);
+    tx.onabort = () => reject(storageError(tx.error));
+  });
+}
+
+// Keep the UI's image URLs usable while persisting only binary image data.
+async function mapImages(value, convert, key = '') {
+  if (key === 'image' || key === 'profile') return value ? convert(value) : '';
+  if (Array.isArray(value)) return Promise.all(value.map(entry => mapImages(entry, convert)));
+  if (value && typeof value === 'object' && !(value instanceof Blob)) {
+    const entries = await Promise.all(Object.entries(value).map(async ([k, v]) => [k, await mapImages(v, convert, k)]));
+    return Object.fromEntries(entries);
+  }
+  return value;
+}
+
+async function toBlob(source) {
+  if (source instanceof Blob) return source;
+  if (sourceBlobs.has(source)) return sourceBlobs.get(source);
+  if (typeof source !== 'string' || !/^(data:image\/|blob:)/.test(source)) {
+    throw new Error('Desteklenmeyen görsel kaynağı.');
+  }
+  const response = await fetch(source);
+  if (!response.ok) throw new Error('Görsel okunamadı.');
+  const blob = await response.blob();
+  sourceBlobs.set(source, blob);
+  return blob;
+}
+
+async function hydrate(value) {
+  return mapImages(value, blob => {
+    if (!(blob instanceof Blob)) return blob;
+    if (!urls.has(blob)) {
+      const url = URL.createObjectURL(blob);
+      urls.set(blob, url);
+      sourceBlobs.set(url, blob);
+    }
+    return urls.get(blob);
+  });
+}
+
+export async function initStorage() {
+  database = await openDatabase();
+  const stored = await readDatabase();
+  if (stored && await migrationVerified()) {
+    current = await hydrate(stored);
+    return;
+  }
+  const keys = [...Object.values(STORAGE_KEYS), PROFILE_KEY];
+  const legacy = keys.map(key => localStorage.getItem(key));
+  const parse = (raw, fallback) => raw === null ? fallback : JSON.parse(raw);
+  // A malformed legacy record must never be overwritten or removed.
+  const initial = {
+    items: parse(legacy[0], [...defaultItems]),
+    outfits: parse(legacy[1], []),
+    calendar: parse(legacy[2], []),
+    profile: legacy[3] || ''
+  };
+  validateState(initial);
+  const binary = await mapImages(initial, toBlob);
+  await writeDatabase(binary, false);
+  const verified = await readDatabase();
+  if (!verified || await stateSignature(verified) !== await stateSignature(binary)) {
+    throw storageError();
+  }
+  await writeDatabase(verified, true);
+  current = await hydrate(verified);
+  keys.forEach((key, i) => {
+    try { if (localStorage.getItem(key) === legacy[i]) localStorage.removeItem(key); } catch {}
+  });
+}
+
+async function stateSignature(value) {
+  const encode = async blob => {
+    const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    return { type: blob.type, hash: Array.from(new Uint8Array(digest)).join(',') };
+  };
+  return JSON.stringify(await mapImages(value, encode));
+}
+
+function validateState(value) {
+  if (!value || !Array.isArray(value.items) || !Array.isArray(value.outfits) ||
+      !Array.isArray(value.calendar) || typeof value.profile !== 'string') {
+    throw new Error('Eski kayıt biçimi geçersiz. Mevcut veriler korunuyor.');
   }
 }
 
-export function saveItems(items) {
-  localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(items));
+function update(patch) {
+  const operation = writes.then(async () => {
+    try {
+      const next = { ...current, ...patch };
+      const binary = await mapImages(next, toBlob);
+      await writeDatabase(binary);
+      current = await hydrate(binary);
+    } catch (error) { throw storageError(error); }
+  });
+  writes = operation.catch(() => {});
+  return operation;
 }
 
-export function loadSavedOutfits() {
-  const raw = localStorage.getItem(STORAGE_KEYS.outfits);
-  if (!raw) {
-    return [];
-  }
+export const loadItems = () => current.items;
+export const loadSavedOutfits = () => current.outfits;
+export const loadCalendarPlans = () => current.calendar;
+export const loadProfile = () => current.profile;
+export const saveItems = items => update({ items });
+export const saveSavedOutfits = outfits => update({ outfits });
+export const saveCalendarPlans = calendar => update({ calendar });
+export const saveProfile = profile => update({ profile });
+export const saveChanges = patch => update(patch);
 
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (error) {
-    console.warn('Kayıtlı kombinler okunamadı.', error);
-    return [];
-  }
-}
-
-export function saveSavedOutfits(outfits) {
-  localStorage.setItem(STORAGE_KEYS.outfits, JSON.stringify(outfits));
-}
-
-export function loadCalendarPlans() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.calendar) || '[]');
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (error) {
-    console.warn('Takvim planları okunamadı.', error);
-    return [];
-  }
-}
-
-export function saveCalendarPlans(plans) {
-  localStorage.setItem(STORAGE_KEYS.calendar, JSON.stringify(plans));
+export async function resizeStoredPhoto(source, maxSide = 1000) {
+  const image = new Image();
+  image.src = source;
+  await image.decode();
+  const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Fotoğraf küçültülemedi.');
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/png');
 }
 
 export function readFileAsDataUrl(file) {

@@ -45,8 +45,8 @@ export function outfitSummary(outfit, items) {
   return summary;
 }
 
-export function saveOutfit(outfit, items, layout = {}) {
-  const saved = loadSavedOutfits();
+export async function saveOutfit(outfit, items, layout = {}) {
+  const saved = [...loadSavedOutfits()];
   const record = {
     id: Date.now(),
     createdAt: new Date().toISOString(),
@@ -58,7 +58,7 @@ export function saveOutfit(outfit, items, layout = {}) {
 
   const summary = outfitSummary(record.outfit, items);
   saved.unshift({ ...record, summary, title: `Kombin ${saved.length + 1}` });
-  saveSavedOutfits(saved);
+  await saveSavedOutfits(saved);
   return saved[0];
 }
 
